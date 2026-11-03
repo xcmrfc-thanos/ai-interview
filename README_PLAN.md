@@ -5,13 +5,19 @@
 ## 项目信息
 
 - **创建日期**：2026-08-29
-- **技术栈**：Java 8（Feat + mica-voice + MyBatis/SQLite + Thymeleaf + Vue3）；Python Flask 为参考实现
+- **技术栈**：Java 8（Feat + mica-voice + MyBatis/SQLite + Thymeleaf + Vue3）；Python Flask 为参考实现；`services/interview-fastapi` 为 FastAPI 并行骨架
 - **主分支**：master / main（模拟分支合并前需用户确认）
 
 ## 已实现功能清单
 
 - [x] interview-server 单进程 ASR + Copilot WebSocket + LLM 回答
 - [x] Flask 侧 Copilot 独立布局（standalone）与前端测试
+- [x] interview-fastapi 服务骨架（health + 启动脚本）
+- [x] interview-fastapi P1–P2：DB/会话鉴权/ready/metrics
+- [x] interview-fastapi P3：users/settings/knowledge/plans/resumes
+- [x] interview-fastapi P4 部分：Copilot sessions REST
+- [x] interview-fastapi P5 骨架：`/ws/copilot` ready/end
+- [ ] interview-fastapi mock/reviews/optimize + Copilot ASR/LLM 运行时
 - [ ] interview-server 后端性能优化（B0–B5，进行中）
 - [ ] interview-server 整体 UI 刷新（U0–U5，待开始）
 
@@ -20,12 +26,65 @@
 - 实施 interview-server 优化时不得覆盖工作区内已有 Java 改动，需逐块合并
 - 后端 B2 冻结 WS 事件 schema 后，前端 U4 再接入实时工作区
 - 根目录 Python 应用仅作行为参考，Java 版为独立正式产品目标
+- `services/interview-fastapi` 与 Flask / Java 并行，默认端口 `18082`，禁止覆盖根目录 Flask 或 `interview-server`
 
 ## 工作流版本记录
 
 - v1.0 - 2026-08-29 - 初始工作流规则与 README_PLAN 建立
 
 ## 开发记录
+
+---
+## 记录 51 - 2026-11-02
+
+### 【本次功能】
+自检后继续：完成 resumes 上传/列表/status/uploads、Copilot sessions REST，以及 `/ws/copilot` 鉴权+ready/end 骨架；前端未改。
+
+### 【参考文件】
+- `services/interview-fastapi/app/web/resumes.py` — 简历 API
+- `services/interview-fastapi/app/web/copilot.py` — Copilot REST
+- `services/interview-fastapi/app/web/copilot_ws.py` — WS 骨架
+- `docs/superpowers/plans/2026-11-02-interview-fastapi-plan.md` — 进度勾选更新
+
+### 【差距总结】
+- 预期：P3 收尾并推进实时链路
+- 实际：resumes + Copilot REST 可用；WS 仅 ready/end，ASR/LLM 与 mock/reviews 未做
+- 原因：按清单优先补齐上传与会话生命周期，运行时后续迭代
+
+---
+## 记录 50 - 2026-11-02
+
+### 【本次功能】
+落地 interview-fastapi 实现计划并开工：完成 P1 鉴权、P2 观测、P3 部分核心 REST（users/voice、settings/llm、knowledge、interview-plans）；前端 `web/` 未改动。
+
+### 【参考文件】
+- `docs/superpowers/plans/2026-11-02-interview-fastapi-plan.md` — 阶段清单
+- `services/interview-fastapi/app/web/auth.py` — 登录注册会话
+- `services/interview-fastapi/app/web/users.py` / `settings.py` / `knowledge.py` / `plans.py` — 核心 API
+- `services/interview-fastapi/tests/test_auth.py` / `test_core_api.py` — 契约测试
+
+### 【差距总结】
+- 预期：FastAPI 后端可逐步对接 SPA
+- 实际：鉴权与部分 REST 可用；简历上传、准备包 LLM、Copilot REST/WS、SPA 静态托管未完成
+- 原因：按阶段推进，本轮优先登录后主路径中的无 LLM 接口
+
+---
+## 记录 49 - 2026-11-02
+
+### 【本次功能】
+在 `services/interview-fastapi` 新建与 Java Feat `interview-server` 平行的 FastAPI 服务骨架：健康检查、配置、启动脚本与目录分层（web/copilot/svc/db），不迁移 Flask、不改动 Java。
+
+### 【参考文件】
+- `services/interview-fastapi/README.md` — 服务说明与启动方式
+- `services/interview-fastapi/app/main.py` — FastAPI 入口
+- `services/interview-fastapi/app/web/ready.py` — `/api/health`
+- `services/interview-fastapi/start.ps1` — 本地启动（默认 18082）
+- `services/interview-fastapi/tests/test_health.py` — 健康检查契约测试
+
+### 【差距总结】
+- 预期：独立 FastAPI 服务目录，可启动可测
+- 实际：仅完成骨架与 health；API / Copilot WS / DB / SPA 未接入
+- 原因：按用户确认先落平行目录骨架，业务迁移后续再做
 
 ---
 ## 记录 1 - 2026-08-29
