@@ -213,7 +213,7 @@ export function HomePage() {
             <div>
               <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
                 <Sparkles className="size-3.5 text-primary" aria-hidden />
-                PERSONAL INTERVIEW WORKSPACE · ATS SUITE
+                个人 AI 面试工作台
               </p>
               <h1 className="mt-5 text-4xl font-semibold leading-tight md:text-5xl">
                 面试实战中的
@@ -249,7 +249,7 @@ export function HomePage() {
         {/* 能力六宫格 */}
         <section id="capabilities" className="scroll-mt-14 border-t border-border bg-sidebar">
           <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8">
-            <SectionHead kicker="CAPABILITIES" title="从简历到 Offer 的六项能力" />
+            <SectionHead kicker="能力" title="从简历到 Offer 的六项能力" />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CAPABILITIES.map(({ icon: Icon, t, d }) => (
                 <div
@@ -271,7 +271,7 @@ export function HomePage() {
         <section id="workflow" className="scroll-mt-14">
           <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8">
             <SectionHead
-              kicker="ONE CONTEXT, FULL LOOP"
+              kicker="同一上下文 · 完整闭环"
               title="从岗位目标开始，而不是从空白对话开始"
             />
             <ol className="grid gap-4 md:grid-cols-3">

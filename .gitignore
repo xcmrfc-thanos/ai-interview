@@ -28,7 +28,7 @@ instance/
 temp/
 *.log
 test-results/
-
+README_PLAN.md
 # ============ 构建产物（frontend/dist、java target 等，任意层级）============
 node_modules/
 dist/

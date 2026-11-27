@@ -925,3 +925,23 @@
 - 预期：结构对称、无死代码、符合 spec 与契约
 - 实际：py 118 / fastapi 15 全绿，web typecheck+build 通过；Flask 从仓库根与 backends/flask 两处实机启动，SPA 页面/资源与裸 WS 鉴权、握手、控制帧均验证通过
 - 原因/遗留：本机无 JDK/PowerShell，Java 一行改动与 start.ps1 未实跑（两个 start.ps1 目录深度不变，逻辑无需改动）；`mica-voice-gateway/start-gateway.ps1` 仍是含他机绝对路径的历史脚本；本地 IDE 运行配置（.idea，不入库）需改为新路径
+
+---
+## 记录 50 - 2026-11-27
+
+### 【本次功能】
+缺口排查与补齐（前端 ↔ 双后端逐接口对照审计 + 实机验证）、README 截图与文档更新。
+1) Java：ASR 会话线程泄漏（每次开始 / 重连常驻一个线程）与原生 stream 解码中释放；PasswordHash 与 werkzeug 不兼容导致两端账号无法互相登录；注册把空枚举写成空串导致 Flask 加载用户 500；SPA 资源二次编码导致页面中文乱码。java 91→99。
+2) Flask：计划详情按契约返回 `packs`、简历列表补状态字段、个人设置保存 `work_years`；测试统一改用临时库（契约测试曾把测试账号写进真实运行库，已清理）。py 118→120。
+3) 前端：新建计划可选简历、计划详情可补关联（此前界面创建的计划整条主流程被拦截）；`shared/api/normalize` 统一双后端字段差异（复盘 / 模拟面试页原会崩溃）；知识条目改用后端真实字段；简历状态与下载链接；`success:false` 视为失败。
+4) 契约：补 `GET/PUT /api/settings/llm`，§8 登记 D11 字段落地差异。
+5) 文档：`scripts/seed_demo.py` 生成虚构演示库；`docs/assets/screenshots/` 6 张截图；README 新增界面预览并更新测试数、命令与互认说明。
+
+### 【参考文件】
+- `backends/interview-server/.../db/PasswordHash.java` — werkzeug 兼容哈希
+- `frontend/src/shared/api/normalize.ts` — 双后端字段归一
+- `scripts/seed_demo.py` — 演示数据（只写独立库）
+
+### 【差距总结】
+- 实际：py 120 / fastapi 15 / java 99 全绿；Flask、Java 各 12 项浏览器验证 + 全量回归通过；两端互相注册登录实测通过
+- 遗留：Java 不建表（空库需先启动 Flask）；D11 差异目前在前端兼容，后端尚未收敛；实时辅助录音链路需真麦克风验收

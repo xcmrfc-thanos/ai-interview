@@ -41,7 +41,7 @@ export function AuthLayout({ title, description, children, footer }: {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-faint">个人 AI 面试作战台 · ATS Suite</p>
+        <p className="relative text-xs text-faint-foreground">个人 AI 面试工作台</p>
       </div>
 
       {/* 表单区 */}

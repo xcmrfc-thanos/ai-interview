@@ -65,6 +65,8 @@
 | GET `/api/users/voice-profile/audio` | - | 音频流；404 未录入 |
 | POST `/api/users/voice-profile` | multipart `audio`（wav/webm/ogg/mp3/m4a ≤10MB） | 201 `{success, voice_profile}` |
 | DELETE `/api/users/voice-profile` | - | `{success, voice_profile:{available:false}}` |
+| GET `/api/settings/llm` | - | `{config:{provider, base_url, model, copilot_model, think_model, has_api_key, api_key_masked, api_key_source(database\|environment\|none), updated_at}}`；密钥只回末 4 位掩码 |
+| PUT `/api/settings/llm` | JSON `provider, base_url, model, copilot_model, think_model, api_key?`（留空 = 保留原密钥）、`clear_api_key?` | `{success}`；未配置加密密钥时 400 拒绝明文保存 |
 
 ## 3. 简历
 
@@ -191,3 +193,4 @@
 | D8 | 遗留接口 | Python 企业端(job/application/company/score-weight/avatar chat 等)与老 Socket.IO 面试 | 不入契约、前端不调用；企业路由/模板 P5 已归档，残留统计接口与老 Socket.IO 通道 2026-11-27 移除；企业模型与表按 spec 保留（见 `docs/archive/legacy-company/README.md`） | 已完成 |
 | D9 | SPA 托管开关 | Java=`WEB_DIST_DIR`（start.ps1 默认指向 `frontend/dist`）存在即托管；Python=默认托管 `frontend/dist`，`SPA_ENABLED=0` 关闭 | 旧页面已于 P5 删除，两后端默认托管 SPA | 已完成 |
 | D10 | 区块重生成语义 | 契约原文 `{field, preparation}`；实现为整包异步重生成 | 契约已修订为 `{field, status:"generating", next_action}`；新包落库前旧包可用 | 已对齐 |
+| D11 | 字段落地差异 | Java 复盘 / 模拟面试轮次的数组与评分列以 JSON 字符串返回、不返回 `interview.current_question`/`question_count`；Flask `current_question` 为题目对象、优化建议字段为 `original_fact/candidate_text/rationale`（Java 为 `original/rewritten/reason`） | 前端 `shared/api/normalize.ts` + 各功能 api 层统一归一，页面只面对一种形状；后端收敛前不得删除归一逻辑 | 前端已兼容，后端待收敛 |

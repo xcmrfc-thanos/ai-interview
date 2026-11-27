@@ -76,7 +76,7 @@
   <text x="1150" y="480" text-anchor="middle" font-size="15" fill="#94A3AE">同一契约第二实现 ｜ WEB_DIST_DIR 直读 frontend/dist</text>
   <text x="1150" y="508" text-anchor="middle" font-size="15" fill="#94A3AE">SettingsRoutes 模型配置（FernetBox 加密）</text>
   <text x="1150" y="536" text-anchor="middle" font-size="15" fill="#94A3AE">共享同一 instance/ SQLite 与 .env</text>
-  <text x="1150" y="588" text-anchor="middle" font-size="14" fill="#647480">mvn test 91 全绿</text>
+  <text x="1150" y="588" text-anchor="middle" font-size="14" fill="#647480">mvn test 99 全绿</text>
   <text x="800" y="390" text-anchor="middle" font-size="14" fill="#647480">docs/api-contract.md 为唯一事实源</text>
 
   <!-- L3 ASR -->
