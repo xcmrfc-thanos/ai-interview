@@ -29,6 +29,11 @@ import tech.smartboot.feat.core.server.upgrade.websocket.WebSocketUpgrade;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Copilot 实时 WebSocket（/ws/copilot）：原生 WS 替代 Socket.IO。
@@ -42,6 +47,16 @@ public class CopilotWs extends WebSocketUpgrade {
     private static volatile BoundedExecutor ANSWER_EXECUTOR;
     /** 会话结束排水：等待在途回答落库。 */
     private static volatile BoundedExecutor END_DRAIN_EXECUTOR;
+    /**
+     * 话轮收尾线程：静音兜底定时 + 完成话轮后的建轮次落库。原先 beginTurn 在 ASR 解码线程上同步写库，
+     * 写库慢时会拖住转写；单线程也保证同一连接内话轮与轮次号顺序。
+     */
+    private static final ScheduledExecutorService UTTERANCE_EXECUTOR =
+        Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "copilot-utterance");
+            thread.setDaemon(true);
+            return thread;
+        });
 
     /** 启动时按 AppConfig 初始化（线程数默认 4，见 ANSWER_EXECUTOR_THREADS）。 */
     public static void init(com.aiinterview.server.AppConfig config) {
@@ -71,7 +86,8 @@ public class CopilotWs extends WebSocketUpgrade {
     private CopilotSessionContext sessionContext;
     private CopilotSessionRuntime runtime;
     private long version = 0;
-    private int turnNumber = 1;
+    /** 由 copilot-utterance 线程推进，handleStart 在 WS I/O 线程重置。 */
+    private volatile int turnNumber = 1;
     /** 采集来源/说话人（连接级状态，由控制帧驱动；volatile 因 handleTextMessage 与 ANSWER_EXECUTOR 并发读写）。 */
     private volatile String captureSource = "microphone";
     private volatile String captureMode = "auto";
@@ -81,6 +97,9 @@ public class CopilotWs extends WebSocketUpgrade {
     private final MicPcmBuffer micPcmBuffer = new MicPcmBuffer(MIC_VERIFY_BUFFER_BYTES);
     private final UtteranceAssembler utteranceAssembler = new UtteranceAssembler();
     private final GenerationRegistry generationRegistry = new GenerationRegistry();
+    /** 静音兜底：每条面试官转写递增，过期的定时任务据此放弃。 */
+    private final AtomicLong silenceToken = new AtomicLong();
+    private volatile ScheduledFuture<?> silenceTask;
 
     public CopilotWs(AsrProvider asrProvider, AppConfig config, Llm llm, long userId) {
         // WS 空闲销毁必须晚于 LLM 最长流式时长，否则慢回答会被 idle monitor 掐断
@@ -423,7 +442,8 @@ public class CopilotWs extends WebSocketUpgrade {
         payload.put("text", normalized);
         payload.put("version", version);
         payload.put("source", externalSource(audioSource));
-        Boolean voiceProfileMatch = resolveVoiceProfileMatch(audioSource, "final".equals(type));
+        // 有系统声音时麦克风固定为本人，不需要声纹比对（省掉解码线程上的 ONNX 推理与 96KB 快照拷贝）
+        Boolean voiceProfileMatch = hasSystemAudio ? null : resolveVoiceProfileMatch(audioSource, "final".equals(type));
         String effectiveSpeaker = CopilotWsPolicy.resolveSpeakerForAudioSource(
             audioSource, captureMode, voiceProfileMatch, speaker, hasSystemAudio);
         payload.put("speaker", effectiveSpeaker);
@@ -435,6 +455,9 @@ public class CopilotWs extends WebSocketUpgrade {
         lastTranscriptTypeBySource.put(audioSource, type);
         if ("final".equals(type) && !normalized.isEmpty()) {
             handleFinalTranscript(normalized, effectiveSpeaker);
+        } else if ("interviewer".equals(effectiveSpeaker) && !normalized.isEmpty() && silenceTask != null) {
+            // 面试官还在说：推迟静音判定
+            armSilenceTimer();
         }
     }
 
@@ -442,7 +465,56 @@ public class CopilotWs extends WebSocketUpgrade {
     private void handleFinalTranscript(String normalized, String effectiveSpeaker) {
         UtteranceDecision decision = utteranceAssembler.acceptFinal(
             normalized, effectiveSpeaker, System.currentTimeMillis());
+        if ("interviewer".equals(effectiveSpeaker)) {
+            cancelSilenceTimer();
+            if (!decision.isComplete() && utteranceAssembler.pendingFinal() != null) {
+                armSilenceTimer();
+            }
+        }
         if (!decision.isComplete()) {
+            return;
+        }
+        UTTERANCE_EXECUTOR.execute(() -> completeUtterance(decision, effectiveSpeaker));
+    }
+
+    private void armSilenceTimer() {
+        long token = silenceToken.incrementAndGet();
+        ScheduledFuture<?> previous = silenceTask;
+        if (previous != null) {
+            previous.cancel(false);
+        }
+        // 略长于静音阈值，避免提前几毫秒触发时被判为「尚未静音」
+        silenceTask = UTTERANCE_EXECUTOR.schedule(() -> onSilence(token),
+            UtteranceAssembler.SILENCE_MS + 50L, TimeUnit.MILLISECONDS);
+    }
+
+    private void cancelSilenceTimer() {
+        silenceToken.incrementAndGet();
+        ScheduledFuture<?> previous = silenceTask;
+        silenceTask = null;
+        if (previous != null) {
+            previous.cancel(false);
+        }
+    }
+
+    /** 面试官问完就停下等回答时不会再有转写：静音到点把待定 final 判为完整话轮。 */
+    private void onSilence(long token) {
+        if (silenceToken.get() != token) {
+            return;
+        }
+        silenceTask = null;
+        if (runtime == null || runtime.state() != CopilotSessionState.RUNNING || connection == null) {
+            return;
+        }
+        UtteranceDecision decision = utteranceAssembler.flushPending(System.currentTimeMillis());
+        if (decision.isComplete()) {
+            completeUtterance(decision, "interviewer");
+        }
+    }
+
+    /** 在 UTTERANCE_EXECUTOR 上执行：下发 utterance_completed、建轮次、提交回答生成。 */
+    private void completeUtterance(UtteranceDecision decision, String effectiveSpeaker) {
+        if (sessionId == null || connection == null) {
             return;
         }
         JSONObject utterancePayload = new JSONObject();
@@ -453,7 +525,15 @@ public class CopilotWs extends WebSocketUpgrade {
         utterancePayload.put("reason", decision.reason());
         sendJson(utterancePayload.toJSONString());
 
-        long turnId = CopilotDao.beginTurn(sessionId, turnNumber++, decision.text());
+        long turnId;
+        try {
+            turnId = CopilotDao.beginTurn(sessionId, turnNumber++, decision.text());
+        } catch (RuntimeException e) {
+            // 收尾线程共享：单个连接写库失败不能影响其他连接
+            log.warn("copilot beginTurn failed, session={}", sessionId, e);
+            send(connection, "error", "回答生成失败：轮次保存出错");
+            return;
+        }
         if (runtime != null) {
             runtime.setTurnNumber(turnNumber);
         }
@@ -580,6 +660,7 @@ public class CopilotWs extends WebSocketUpgrade {
     }
 
     private void release() {
+        cancelSilenceTimer();
         closeVoiceProfileVerifier();
         micPcmBuffer.reset();
         releaseAsrSessions();

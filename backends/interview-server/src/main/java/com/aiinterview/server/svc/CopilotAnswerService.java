@@ -23,8 +23,6 @@ public final class CopilotAnswerService {
             + "3. {\"type\":\"completed\",\"follow_up\":\"追问准备\",\"knowledge_item_ids\":[1,2]}\n"
             + "若简历没有实践，明确使用“理论理解”或“如果由我设计”的口径。";
 
-    private static final int DELTA_PIECE_SIZE = 4;
-
     /** WS 事件发射回调。 */
     public interface Emitter {
         void emit(String event, JSONObject payload);
@@ -166,18 +164,17 @@ public final class CopilotAnswerService {
         if (text == null || text.isEmpty()) {
             return;
         }
-        for (int start = 0; start < text.length(); start += DELTA_PIECE_SIZE) {
-            if (!registry.isActive(generationId)) {
-                return;
-            }
-            String piece = text.substring(start, Math.min(start + DELTA_PIECE_SIZE, text.length()));
-            JSONObject payload = new JSONObject();
-            payload.put("session_id", sessionId);
-            payload.put("turn_id", turnId);
-            payload.put("generation_id", generationId);
-            payload.put("text", piece);
-            emitter.emit("answer_delta", payload);
+        // 每个模型分片只发一帧：原先切成 4 字一帧、每帧 flush，一个 1000 字回答约 250 次写出；
+        // 前端 answer-buffer 按 20Hz 合并、useSmoothText 逐字上屏，视觉效果不变
+        if (!registry.isActive(generationId)) {
+            return;
         }
+        JSONObject payload = new JSONObject();
+        payload.put("session_id", sessionId);
+        payload.put("turn_id", turnId);
+        payload.put("generation_id", generationId);
+        payload.put("text", text);
+        emitter.emit("answer_delta", payload);
     }
 
     private static JSONObject emptyResult() {

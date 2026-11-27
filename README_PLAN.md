@@ -945,3 +945,23 @@
 ### 【差距总结】
 - 实际：py 120 / fastapi 15 / java 99 全绿；Flask、Java 各 12 项浏览器验证 + 全量回归通过；两端互相注册登录实测通过
 - 遗留：Java 不建表（空库需先启动 Flask）；D11 差异目前在前端兼容，后端尚未收敛；实时辅助录音链路需真麦克风验收
+
+## 记录 51 - 2026-11-27
+
+### 【本次功能】
+三端后端 + 网关按全面审查结论统一优化（分 4 次提交：实时链路 / 安全 / 检索与 LLM / 话轮判定）。
+1) 实时链路：前端 v2 帧序号每来源独立（原双轨时 Flask 从第二帧起全部按乱序拒收）；说话人判定统一为有系统声音时系统 = 面试官、麦克风 = 本人；新增 EchoFilter 丢弃麦克风外放回声；前端 hook 修复旧闭包、StrictMode 重复气泡、断线不停录音器等。
+2) 安全：LLM 配置仅管理员可改；Base URL 只允许公网 https（防 SSRF / 密钥外发）；拒绝占位与过短密钥；Java docx 禁用外部实体（XXE）；上传按申请人隔离并限大小；ASR 网关握手令牌，网关去掉 `setAllowedOrigins("*")` 并限单帧 64KB。
+3) 检索与 LLM：知识检索改为中文两字切分 + BM25（三端同一算法），Java 实时回答补上知识检索；简历改为 ≤2500 字摘要；Copilot 快模型、关闭自动重试、max_tokens=900、取消时关闭上游流。
+4) 话轮判定：句中疑问词（「……是怎么确定的」）算作问句；新增 0.8s 静音兜底（面试官问完就停下时原逻辑永远等不到下一条 final，这句话不会触发回答）；Java 话轮收尾移出 ASR 解码线程（原 beginTurn 在解码线程同步写库）。
+
+### 【参考文件】
+- `backends/flask/services/utterance_service.py` / `backends/interview-server/.../copilot/UtteranceAssembler.java` — 问句特征与静音兜底
+- `backends/flask/services/retrieval.py` / `.../copilot/Bm25Retriever.java` — BM25 检索
+- `backends/flask/utils/security_policy.py` / `.../SecurityPolicy.java` / `backends/interview-fastapi/app/security.py` — 统一安全策略
+
+### 【差距总结】
+- 实际：py 147 / java 115 / fastapi 16 / 网关 9 全绿，tsc + Biome 通过；Flask 与 Java 真实 WS + 假 ASR 端到端：双轨帧全部接收、回声丢弃、问句即时完成、非问句 0.8s 静音完成（Java 实测 857ms）
+- 不兼容变更：占位或过短 `APP_SECRET_KEY` 拒绝启动；非管理员不能改模型配置；网关需令牌或本机连接；Base URL 必须公网 https
+- 遗留：D11 字段差异仍在前端兼容、后端未收敛；Java 不建表；实时链路需真麦克风 + 真会议软件验收
+

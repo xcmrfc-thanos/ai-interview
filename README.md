@@ -9,9 +9,9 @@
 [![SQLite](https://img.shields.io/badge/SQLite-单机库-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org)
 [![License](https://img.shields.io/badge/License-木兰宽松许可证_v2-blue?style=for-the-badge)](LICENSE)
 
-[![py 测试](https://img.shields.io/badge/py_测试-120_全绿-10B981?style=flat-square)](#-测试与验收)
-[![java 测试](https://img.shields.io/badge/java_测试-99_全绿-10B981?style=flat-square)](#-测试与验收)
-[![fastapi 测试](https://img.shields.io/badge/fastapi_测试-15_全绿-10B981?style=flat-square)](#-测试与验收)
+[![py 测试](https://img.shields.io/badge/py_测试-147_全绿-10B981?style=flat-square)](#-测试与验收)
+[![java 测试](https://img.shields.io/badge/java_测试-115_全绿-10B981?style=flat-square)](#-测试与验收)
+[![fastapi 测试](https://img.shields.io/badge/fastapi_测试-16_全绿-10B981?style=flat-square)](#-测试与验收)
 [![依赖安全](https://img.shields.io/badge/已知依赖通告-0-10B981?style=flat-square)](#-测试与验收)
 [![双后端互认](https://img.shields.io/badge/双后端账号与加密配置互认-已实测-4F46E5?style=flat-square)](#-模型配置设置页加密存储)
 
@@ -30,14 +30,14 @@
 ## ✨ 项目亮点
 
 - 🎯 **同一份岗位上下文贯穿全程** —— 面试计划（公司/岗位/JD/简历/技术标签）→ 生成 30/60/90 秒自我介绍与准备包 → 实战 → 复盘 → 简历优化，闭环而非孤立对话；
-- 🎙️ **实时 Copilot** —— 浏览器 AudioWorklet 采集 PCM16/16kHz，裸 WebSocket 二进制帧（v2 带序号 ACK + 背压丢弃），增量转写、说话人分流（声纹验证 + 采集来源），面试官问完自动给出回答要点与参考回答；
+- 🎙️ **实时 Copilot** —— 浏览器 AudioWorklet 采集 PCM16/16kHz，裸 WebSocket 二进制帧（v2 带序号 ACK + 背压丢弃），增量转写、说话人分流（采集来源优先、仅麦克风时声纹验证，外放回声自动去重），面试官问完自动给出回答要点与参考回答；
 - 🤖 **双后端同契约** —— Python Flask 与 Java interview-server 实现同一份 REST+WS 契约、共享同一个 SQLite 库，任一端注册的账号可在另一端登录，前端无感切换；`docs/api-contract.md` 为唯一事实源；
 - 🔐 **模型配置可视化 + 加密存储** —— 设置页配置提供商/模型/API Key，Fernet 加密落库（密钥来自 `.env`，明文不回显），**py 与 java 双向解密互认已实测**；运行时读库优先、`.env` 兜底；
 - 🗣️ **ASR 双后端** —— `ASR_BACKEND=builtin`（进程内 sherpa-onnx 流式，自解析零依赖）/ `gateway`（mica-voice-gateway，18080 解码服务）/ `auto` 自动降级；网关为实时面试特化（静音判停 + 短问句延迟判停），QC/长文案建议走 offline ASR；
 - 📝 **流式逐字平滑** —— LLM 流式分片整块到达、前端 `use-smooth-text` 逐字上屏（追赶式速度自适应），转写气泡与参考回答带打字光标与流式角标；
 - 📊 **统一复盘** —— 汇总实时辅助与模拟面试的问题、多维评分（ScoreRing/Progress）、事实风险与下一步任务，一键转简历优化；
 - 🧭 **前端工程化** —— 按 `app → features → shared` 分层（Biome 强制依赖方向）、服务端状态统一走 TanStack Query、路由清单驱动导航与懒加载；设计令牌为 oklch 中性灰 + 靛蓝，浅色 / 深色 / 跟随系统三档，关键文字对比度 ≥ 4.5:1；
-- 🧪 **工程质量** —— py 120 + java 99 + fastapi 15 测试全绿、依赖通告归零（pip-audit 复扫）、双后端账号与模型配置互认实测、无头浏览器逐页回归、reduced-motion 全局降级。
+- 🧪 **工程质量** —— py 147 + java 115 + fastapi 16 + 网关 9 测试全绿、依赖通告归零（pip-audit 复扫）、双后端账号与模型配置互认实测、无头浏览器逐页回归、reduced-motion 全局降级。
 
 ## 📸 界面预览
 
@@ -91,7 +91,7 @@ AI_INTERVIEW_DATABASE_URL=sqlite:///demo.db py -3 backends/flask/app.py
 
 </div>
 
-六段全链路：**采集**（双轨 + 声纹分流）→ **传输**（v2 帧 seq/ACK + 背压丢弃）→ **转写**（partial/final，1.2s 判停）→ **话轮装配**（说话人分流、当前题落库）→ **LLM 流式**（NDJSON 三段产出、取消令牌）→ **逐字平滑上屏**（转写气泡按说话人分级、aria-live 读屏支持）。事件与载荷契约见 [docs/api-contract.md §6](docs/api-contract.md)。
+六段全链路：**采集**（双轨：系统声音 = 面试官、麦克风 = 本人；仅麦克风时按声纹分流）→ **传输**（v2 帧每来源独立 seq/ACK + 背压丢弃）→ **转写**（partial/final，1.2s 判停）→ **话轮装配**（外放回声去重、问句特征或 0.8s 静音判定问完、当前题落库）→ **检索**（个人知识库 BM25 取前 3 条 + 简历摘要）→ **LLM 流式**（NDJSON 三段产出、取消令牌）→ **逐字平滑上屏**（转写气泡按说话人分级、aria-live 读屏支持）。事件与载荷契约见 [docs/api-contract.md §6](docs/api-contract.md)。
 
 ## 🧩 服务矩阵
 
@@ -148,7 +148,7 @@ py -3 backends/flask/app.py
 
 ```bash
 curl http://127.0.0.1:18081/api/health        # {"status":"ok"} = 服务正常
-py -3 -m pytest backends/flask -q             # 120 passed（测试使用临时库，不碰运行库）
+py -3 -m pytest backends/flask -q             # 147 passed（测试使用临时库，不碰运行库）
 ```
 
 **可选：Java 后端**
@@ -158,7 +158,7 @@ py -3 -m pytest backends/flask -q             # 120 passed（测试使用临时�
 
 ```powershell
 backends\interview-server\start.ps1     # mvn package + 启动，自动读项目根 .env
-cd backends/interview-server ; mvn test # 99 tests
+cd backends/interview-server ; mvn test # 115 tests
 ```
 共享同一 `instance/ai_interview_local.db` 与 `.env`：任一端注册的账号可在另一端登录（密码哈希与 werkzeug 逐字节兼容），模型配置在设置页保存后两个后端互相可读（加密互操作已实测）。
 
@@ -185,6 +185,8 @@ cd backends/interview-server ; mvn test # 99 tests
 
 - 登录后 **设置 → 模型配置**：提供商（siliconflow / ark / OpenAI 兼容）、Base URL、主模型 / Copilot 快模型 / 思考模型、API Key；
 - API Key 经 **Fernet 加密落库**（密钥来自 `.env` 的 `CONFIG_ENCRYPTION_KEY`，缺省由 `APP_SECRET_KEY` 派生），页面只显示末 4 位掩码，留空保存 = 保留原密钥；
+- 配置全站共用，**只有管理员能改**（`ADMIN_EMAILS`，未配置时为最早注册的账号），其他账号只读；
+- Base URL 只接受公网 https，解析到内网 / 回环 / 云元数据地址一律拒绝（本地模型需 `LLM_ALLOW_PRIVATE_BASE_URL=1`）；
 - 运行时**读库优先、`.env` 兜底**，保存即生效（5s TTL 缓存失效）；
 - py 与 java 共享同一 SQLite + 同一派生密钥，**双向解密互认已实测**；
 - 接口：`GET/PUT /api/settings/llm`（契约见 [docs/api-contract.md](docs/api-contract.md)）。
@@ -196,8 +198,12 @@ cd backends/interview-server ; mvn test # 99 tests
 | `LLM_API_KEY` | —（必填） | LLM 密钥；也可在设置页加密保存（优先） |
 | `LLM_PROVIDER` | `siliconflow` | `ark`（火山方舟）/ OpenAI 兼容 |
 | `LLM_BASE_URL` `LLM_MODEL` `LLM_COPILOT_MODEL` `LLM_THINK_MODEL` | 见 `.env.example` | 模型三件套，设置页可覆盖 |
-| `APP_SECRET_KEY` | 随机（重启失效） | 会话签名 + 配置加密派生源，**生产必配** |
+| `APP_SECRET_KEY` | 随机（重启失效） | 会话签名 + 配置加密派生源，**生产必配**；示例占位值或少于 16 字符时拒绝启动 |
 | `CONFIG_ENCRYPTION_KEY` | 回退 `APP_SECRET_KEY` | 模型配置加密专用密钥 |
+| `ADMIN_EMAILS` | 最早注册的账号 | 可修改全站模型配置的账号，逗号分隔 |
+| `LLM_ALLOW_PRIVATE_BASE_URL` | 关 | `1` = 允许 Base URL 指向本机 / 内网（本地模型） |
+| `COOKIE_SECURE` | 关 | `1` = 会话 Cookie 只走 https（https 部署时打开） |
+| `ASR_GATEWAY_TOKEN` | 未配置时仅本机可连 | ASR 网关握手令牌；后端连网关自动携带 |
 | `ASR_BACKEND` | `auto` | `builtin`（进程内）/ `gateway`（18080）/ `auto` |
 | `SPA_ENABLED` | 开 | 默认托管 `frontend/dist`；`0` = 只提供 API/WS（前后端分离部署） |
 | `SERVER_PORT` `SERVER_HOST` | 18081 / 127.0.0.1 | py 入口；java 用同名变量 |
@@ -207,9 +213,10 @@ cd backends/interview-server ; mvn test # 99 tests
 ## 🧪 测试与验收
 
 ```bash
-py -3 -m pytest backends/flask -q            # Python：120 passed
-cd backends/interview-fastapi && py -3 -m pytest -q   # FastAPI：15 passed
-cd backends/interview-server && mvn test     # Java：99 tests，BUILD SUCCESS
+py -3 -m pytest backends/flask -q            # Python：147 passed
+cd backends/interview-fastapi && py -3 -m pytest -q   # FastAPI：16 passed
+cd backends/interview-server && mvn test     # Java：115 tests，BUILD SUCCESS
+cd backends/mica-voice-gateway && mvn test   # 网关：9 tests
 cd frontend && pnpm check && pnpm build      # 前端：tsc 类型检查 + Biome（含分层规则）+ 构建
 py -3 -m pip_audit -r backends/flask/requirements.txt --no-deps   # 依赖通告：0
 ```

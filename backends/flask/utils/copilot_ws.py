@@ -9,6 +9,7 @@ import json
 import struct
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from flask import current_app, session
 
@@ -79,6 +80,7 @@ def register_copilot_ws(app):
         utterance_service = UtteranceService()
 
         send_lock = threading.Lock()
+        result_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="copilot-result")
         state = {
             "stream": None,
             "session": None,
@@ -91,6 +93,8 @@ def register_copilot_ws(app):
             "last_sequence": -1,
             "final_event": threading.Event(),
             "sequence_lock": threading.Lock(),
+            # 静音兜底定时器：面试官问完就停下时不会再有转写，到点把待定 final 判为完整话轮
+            "silence_timer": None,
         }
 
         def send(event, payload):
@@ -106,7 +110,9 @@ def register_copilot_ws(app):
             # 无需为它开线程、推 app context、查库（auto 模式下约占一半 partial）
             if not result.is_final and result.speaker != "interviewer":
                 return
-            threading.Thread(target=_process_result, args=(business_id, result), daemon=True).start()
+            # 每连接一个单线程顺序处理：原先每个结果新开线程，UtteranceService 状态与
+            # current_turn_number 被并发读写、无锁，话语拼接与轮次号顺序不确定
+            result_worker.submit(_process_result, business_id, result)
 
         def get_stream():
             if state["stream"] is None:
@@ -132,6 +138,38 @@ def register_copilot_ws(app):
                 user_id=user_id,
             ).first()
 
+        def _cancel_silence_timer():
+            timer = state["silence_timer"]
+            state["silence_timer"] = None
+            if timer is not None:
+                timer.cancel()
+
+        def _arm_silence_timer(business_id):
+            def fire():
+                try:
+                    result_worker.submit(_process_silence, business_id, timer)
+                except RuntimeError:  # 连接已关闭，执行器已停止
+                    pass
+
+            # 略长于静音阈值，避免定时器提前几毫秒触发时被判为「尚未静音」
+            timer = threading.Timer(utterance_service.silence_ms / 1000 + 0.05, fire)
+            timer.daemon = True
+            state["silence_timer"] = timer
+            timer.start()
+
+        def _process_silence(business_id, timer):
+            # 与转写结果同在 result_worker 上串行执行；期间有新转写则定时器已被替换，直接放弃
+            if state["silence_timer"] is not timer:
+                return
+            state["silence_timer"] = None
+            with app.app_context():
+                record = db.session.get(CopilotSession, business_id)
+                if not record or record.status not in {"running", "ending"}:
+                    return
+                decision = utterance_service.flush_pending(business_id, int(time.monotonic() * 1000))
+                if decision["action"] == "complete":
+                    _complete_utterance(record, decision, "interviewer")
+
         def _process_result(business_id, result):
             with app.app_context():
                 record = db.session.get(CopilotSession, business_id)
@@ -149,37 +187,44 @@ def register_copilot_ws(app):
                     decision = utterance_service.accept_partial(
                         business_id, result.text, now_ms, speaker=result.speaker,
                     )
+                if result.speaker == "interviewer":
+                    # 面试官每有新转写就重新计时；仍有待定 final 才需要兜底
+                    _cancel_silence_timer()
+                    if decision["action"] != "complete" and utterance_service.pending_final(business_id):
+                        _arm_silence_timer(business_id)
                 if decision["action"] != "complete":
                     return
+                _complete_utterance(record, decision, result.speaker or "interviewer")
 
-                send("utterance_completed", {
-                    "session_id": record.session_id,
-                    "text": decision["text"],
-                    "speaker": result.speaker or "interviewer",
-                    "reason": decision.get("reason", "question_feature"),
-                })
-                context = context_service.build_answer_context(record, decision["text"])
-                record.current_turn_number += 1
-                turn = CopilotTurn(
-                    session_id=record.session_id,
-                    turn_number=record.current_turn_number,
-                    status="answering",
-                    transcript=decision["text"],
-                )
-                db.session.add(turn)
-                db.session.commit()
-                turn_id = turn.turn_id
-                generation_id = time.monotonic_ns()
-                send("answer_queued", {
-                    "session_id": record.session_id,
-                    "turn_id": turn_id,
-                    "generation_id": generation_id,
-                })
-                threading.Thread(
-                    target=generate_answer,
-                    args=(record.session_id, turn_id, generation_id, context),
-                    daemon=True,
-                ).start()
+        def _complete_utterance(record, decision, speaker):
+            send("utterance_completed", {
+                "session_id": record.session_id,
+                "text": decision["text"],
+                "speaker": speaker,
+                "reason": decision.get("reason", "question_feature"),
+            })
+            context = context_service.build_answer_context(record, decision["text"])
+            record.current_turn_number += 1
+            turn = CopilotTurn(
+                session_id=record.session_id,
+                turn_number=record.current_turn_number,
+                status="answering",
+                transcript=decision["text"],
+            )
+            db.session.add(turn)
+            db.session.commit()
+            turn_id = turn.turn_id
+            generation_id = time.monotonic_ns()
+            send("answer_queued", {
+                "session_id": record.session_id,
+                "turn_id": turn_id,
+                "generation_id": generation_id,
+            })
+            threading.Thread(
+                target=generate_answer,
+                args=(record.session_id, turn_id, generation_id, context),
+                daemon=True,
+            ).start()
 
         def generate_answer(business_id, turn_id, generation_id, context):
             with app.app_context():
@@ -439,6 +484,8 @@ def register_copilot_ws(app):
         finally:
             # 断连：关闭 ASR 会话，会话置 reconnecting 保留 30s 恢复窗口
             state["running"] = False
+            _cancel_silence_timer()
+            result_worker.shutdown(wait=False)
             stream = state["stream"]
             if stream is not None:
                 for business_id in list(stream.sessions):
