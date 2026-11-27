@@ -7,13 +7,16 @@ import json
 import re
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import KnowledgeItem, utc_now
 
 SUPPORTED_SUFFIXES = {".json", ".md", ".markdown", ".txt"}
 LIST_FIELDS = ("role_tags", "tech_tags", "answer_points", "follow_ups", "pitfalls")
+_TERM_PATTERN = re.compile(r"[\w\u4e00-\u9fff]+")
+# SQLite 旧版本单条语句参数上限 999，IN 查询按此分批
+_IN_CHUNK = 500
 
 
 class KnowledgeService:
@@ -76,18 +79,27 @@ class KnowledgeService:
                 KnowledgeItem.is_enabled.is_(True),
             )
         ).all()
+        # 查询词与标签集合只算一次，而不是每个候选条目重算
+        terms = _query_terms(query)
+        wanted_tech = {tag.casefold() for tag in tech_tags or []}
+        wanted_roles = {tag.casefold() for tag in role_tags or []}
         scored = []
         for item in candidates:
-            score = _score(item, query, tech_tags or [], role_tags or [], difficulty)
+            score = _score(item, terms, wanted_tech, wanted_roles, difficulty)
             if score > 0:
                 scored.append((score, item))
         scored.sort(key=lambda pair: (-pair[0], pair[1].item_id))
         return [_serialize(item) for _, item in scored[: max(limit, 1)]]
 
     def stats(self, user_id: int) -> dict:
-        items = self.db.scalars(select(KnowledgeItem).where(KnowledgeItem.user_id == user_id)).all()
-        enabled = sum(1 for item in items if item.is_enabled)
-        return {"total": len(items), "enabled": enabled, "disabled": len(items) - enabled}
+        # SQL 聚合计数，避免为了数条数把整表（含长文本/JSON 列）加载进内存
+        total, enabled = self.db.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(case((KnowledgeItem.is_enabled.is_(True), 1), else_=0)), 0),
+            ).where(KnowledgeItem.user_id == user_id)
+        ).one()
+        return {"total": total, "enabled": enabled, "disabled": total - enabled}
 
     def import_file(self, user_id: int, path: Path) -> dict:
         items = parse_knowledge_file(path)
@@ -98,29 +110,46 @@ class KnowledgeService:
 
     def import_items(self, user_id: int, items: list) -> dict:
         stats = {"created": 0, "updated": 0, "skipped": 0, "failed": 0}
+        prepared = []
         for raw_item in items:
             try:
                 data = _normalize_item(raw_item)
-                content_hash = _content_hash(data)
-                existing = self.db.scalar(
-                    select(KnowledgeItem).where(
-                        KnowledgeItem.user_id == user_id,
-                        KnowledgeItem.content_hash == content_hash,
-                    )
-                )
-                if existing is not None:
-                    _apply(existing, data)
-                    existing.updated_at = utc_now()
-                    stats["updated"] += 1
-                else:
-                    item = KnowledgeItem(user_id=user_id, content_hash=content_hash)
-                    _apply(item, data)
-                    self.db.add(item)
-                    stats["created"] += 1
+                prepared.append((_content_hash(data), data))
             except (TypeError, ValueError, KeyError):
                 stats["failed"] += 1
+
+        # 一次（分批）IN 查询取回已存在条目，替代逐条 SELECT 的 N+1。
+        # 新建条目也登记进来：同一文件内重复的条目按“更新”处理，
+        # 否则 autoflush=False 下第二条会再 INSERT 一次，flush 时撞唯一约束。
+        by_hash = self._existing_by_hash(user_id, [content_hash for content_hash, _ in prepared])
+        for content_hash, data in prepared:
+            existing = by_hash.get(content_hash)
+            if existing is not None:
+                _apply(existing, data)
+                existing.updated_at = utc_now()
+                stats["updated"] += 1
+            else:
+                item = KnowledgeItem(user_id=user_id, content_hash=content_hash)
+                _apply(item, data)
+                self.db.add(item)
+                by_hash[content_hash] = item
+                stats["created"] += 1
         self.db.flush()
         return stats
+
+    def _existing_by_hash(self, user_id: int, hashes: list[str]) -> dict:
+        unique = list(dict.fromkeys(hashes))
+        found: dict = {}
+        for start in range(0, len(unique), _IN_CHUNK):
+            chunk = unique[start:start + _IN_CHUNK]
+            rows = self.db.scalars(
+                select(KnowledgeItem).where(
+                    KnowledgeItem.user_id == user_id,
+                    KnowledgeItem.content_hash.in_(chunk),
+                )
+            )
+            found.update({row.content_hash: row for row in rows})
+        return found
 
 
 def parse_knowledge_file(path: Path) -> list:
@@ -181,22 +210,27 @@ def _content_hash(data):
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
-def _score(item, query, tech_tags, role_tags, difficulty):
-    terms = [term.casefold() for term in re.findall(r"[\w\u4e00-\u9fff]+", query or "") if term]
-    title = item.title.casefold()
-    question = item.question.casefold()
-    body = " ".join([item.core_conclusion or "", item.standard_answer or ""]).casefold()
-    score = sum(8 for term in terms if term in title)
-    score += sum(10 for term in terms if term in question)
-    score += sum(2 for term in terms if term in body)
-    item_tech = {tag.casefold() for tag in item.tech_tags or []}
-    item_roles = {tag.casefold() for tag in item.role_tags or []}
-    score += 6 * len(item_tech & {tag.casefold() for tag in tech_tags})
-    score += 4 * len(item_roles & {tag.casefold() for tag in role_tags})
+def _query_terms(query):
+    return [term.casefold() for term in _TERM_PATTERN.findall(query or "") if term]
+
+
+def _score(item, terms, wanted_tech, wanted_roles, difficulty):
+    if not terms and not wanted_tech and not wanted_roles and not difficulty:
+        return 1
+    score = 0
+    if terms:
+        title = item.title.casefold()
+        question = item.question.casefold()
+        body = " ".join([item.core_conclusion or "", item.standard_answer or ""]).casefold()
+        score += sum(8 for term in terms if term in title)
+        score += sum(10 for term in terms if term in question)
+        score += sum(2 for term in terms if term in body)
+    if wanted_tech:
+        score += 6 * len({tag.casefold() for tag in item.tech_tags or []} & wanted_tech)
+    if wanted_roles:
+        score += 4 * len({tag.casefold() for tag in item.role_tags or []} & wanted_roles)
     if difficulty and item.difficulty == difficulty:
         score += 2
-    if not terms and not tech_tags and not role_tags and not difficulty:
-        score = 1
     return score
 
 

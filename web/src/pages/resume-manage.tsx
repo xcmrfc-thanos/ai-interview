@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Upload, FileText } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { useBackoffPoll } from "@/lib/use-backoff-poll";
 
 type Resume = {
   resume_id: number;
@@ -22,7 +23,6 @@ export function ResumeManagePage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(() => {
     api
@@ -36,21 +36,9 @@ export function ResumeManagePage() {
     load();
   }, [load]);
 
-  // 有待完成解析时轮询（解析为后台任务）
-  useEffect(() => {
-    const pending = resumes.some((r) => r.analysis_status === "pending" || r.analysis_status === "running");
-    if (pending && !pollRef.current) {
-      pollRef.current = setInterval(load, 2500);
-    }
-    if (!pending && pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      pollRef.current = null;
-    };
-  }, [resumes, load]);
+  // 有待完成解析时退避轮询（解析为后台任务）
+  const pending = resumes.some((r) => r.analysis_status === "pending" || r.analysis_status === "running");
+  useBackoffPoll(pending, load, { initialMs: 2500 });
 
   async function handleUpload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

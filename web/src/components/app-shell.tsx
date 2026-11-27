@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
@@ -204,7 +205,10 @@ export function AppShell() {
         <main className="mx-auto min-w-0 w-full max-w-[1560px] flex-1">
           {/* key 按路径重挂载，让 page-in 淡入在每次页面切换时重放 */}
           <div key={location.pathname} className="animate-page-in">
-            <Outlet />
+            {/* 页面 chunk 加载期间保留侧栏与顶栏，只让内容区留空 */}
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

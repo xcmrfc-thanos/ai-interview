@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   Mic,
@@ -191,8 +191,8 @@ export function CopilotPage() {
               </p>
             ) : null}
             <div className="flex flex-col gap-2.5">
-              {session.messages.map((m, i) => (
-                <Bubble key={i} side={m.side} name={m.name} time={m.time} text={m.text} />
+              {session.messages.map((m) => (
+                <Bubble key={m.id} side={m.side} name={m.name} time={m.time} text={m.text} />
               ))}
               {session.current.text ? (
                 <Bubble
@@ -319,7 +319,8 @@ function TypeCursor() {
   );
 }
 
-function Bubble({
+/** memo：逐字平滑每帧都会重渲染页面，已提交气泡 props 不变时直接跳过 */
+const Bubble = memo(function Bubble({
   side,
   name,
   time,
@@ -355,7 +356,7 @@ function Bubble({
       </div>
     </div>
   );
-}
+});
 
 function PlanPicker() {
   const [plans, setPlans] = useState<Plan[]>([]);

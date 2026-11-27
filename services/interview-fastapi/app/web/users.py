@@ -133,7 +133,7 @@ def voice_audio(session: ApplicantSession, db: DbSession):
 
 
 @router.post("/users/voice-profile")
-async def save_voice_profile(
+def save_voice_profile(
     session: ApplicantSession,
     db: DbSession,
     response: Response,
@@ -144,7 +144,7 @@ async def save_voice_profile(
     if suffix not in AUDIO_EXTENSIONS:
         response.status_code = 400
         return {"success": False, "message": "不支持的音频格式"}
-    data = await audio.read()
+    data = audio.file.read(MAX_VOICE_BYTES + 1)
     if not data or len(data) > MAX_VOICE_BYTES:
         response.status_code = 400
         return {"success": False, "message": "音频为空或超过 10MB"}

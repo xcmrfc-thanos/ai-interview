@@ -117,3 +117,48 @@ def test_speaker_switch_keeps_streaming_and_overrides_transcript_metadata():
     )
     assert handled == [("s1", "interviewer")]
     assert provider.audio == [("s1", 0, b"pc")]
+
+
+def test_repeated_partial_is_not_re_emitted_but_still_handled():
+    provider = IncrementalProvider()
+    emitted = []
+    handled = []
+    stream = CopilotStream(
+        provider,
+        lambda event, payload: emitted.append((event, payload)),
+        result_handler=lambda session_id, result: handled.append((result.text, result.is_final)),
+    )
+    stream.start("s1", source="system")
+    push = provider.subscribers["s1"]
+
+    push(AsrResult("请介绍", is_final=False, version=1, source="system"))
+    push(AsrResult("请介绍", is_final=False, version=2, source="system"))
+    push(AsrResult("请介绍项目", is_final=False, version=3, source="system"))
+    push(AsrResult("请介绍项目", is_final=True, version=4, source="system"))
+    # final 之后新一句即使文本相同也要重新下发
+    push(AsrResult("请介绍项目", is_final=False, version=5, source="system"))
+
+    transcripts = [(event, payload["text"]) for event, payload in emitted if event.startswith("transcript")]
+    assert transcripts == [
+        ("transcript_partial", "请介绍"),
+        ("transcript_partial", "请介绍项目"),
+        ("transcript_final", "请介绍项目"),
+        ("transcript_partial", "请介绍项目"),
+    ]
+    # result_handler 不受去重影响，话语边界判定看到的输入与之前完全一致
+    assert len(handled) == 5
+
+
+def test_partial_with_changed_speaker_is_re_emitted():
+    provider = IncrementalProvider()
+    emitted = []
+    stream = CopilotStream(provider, lambda event, payload: emitted.append((event, payload)))
+    stream.start("s1", source="microphone")
+    push = provider.subscribers["s1"]
+
+    push(AsrResult("你好", is_final=False, source="microphone", speaker="candidate"))
+    stream.set_speaker("s1", "interviewer")
+    push(AsrResult("你好", is_final=False, source="microphone", speaker="candidate"))
+
+    speakers = [payload["speaker"] for event, payload in emitted if event == "transcript_partial"]
+    assert speakers == ["candidate", "interviewer"]

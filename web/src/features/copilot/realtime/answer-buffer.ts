@@ -1,8 +1,9 @@
-// 回答流 delta 批处理：文本 ≤20Hz rAF 合并追加，JSON 要点立即解析
+// 回答流 delta 批处理：文本 ≤20Hz rAF 合并追加。
+// delta 只含参考回答文本；要点经 answer_started/answer_completed 下发，
+// 不能按首字符 "[" 猜测为要点 JSON（会把 "[1]…" 之类的正文片段吞掉并覆盖要点）。
 export function createAnswerBuffer(options: {
   minDeltaIntervalMs?: number;
   onAppendText: (chunk: string) => void;
-  onApplyPoints: (text: string) => void;
 }) {
   const minInterval = options.minDeltaIntervalMs ?? 50;
   let pendingText = "";
@@ -32,10 +33,6 @@ export function createAnswerBuffer(options: {
   return {
     pushDelta(text: string) {
       if (!text) return;
-      if (text.indexOf("[") === 0) {
-        options.onApplyPoints(text);
-        return;
-      }
       pendingText += text;
       scheduleFlush();
     },

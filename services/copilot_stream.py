@@ -14,6 +14,10 @@ class CopilotStream:
         self.sessions = set()
         self.sources = {}
         self.speaker_overrides = {}
+        # (session_id, source) → 最近一次下发的 partial (text, speaker)。
+        # 流式 ASR 每 100ms 推一次累计假设，文本常常没变；重复 partial 不再推给前端
+        # （前端对同文本是无效重渲染），result_handler 仍照常调用，话语边界语义不变。
+        self._last_partials = {}
 
     def start(self, session_id, initial_sequence=-1, source="mixed", speaker=None):
         if hasattr(self.provider, "subscribe"):
@@ -23,6 +27,7 @@ class CopilotStream:
             _call_with_source(self.provider.restore_sequence, session_id, initial_sequence, source)
         self.sessions.add(session_id)
         self.sources.setdefault(session_id, set()).add(source)
+        self._last_partials.pop((session_id, source), None)
         if speaker is not None:
             self.set_speaker(session_id, speaker, source)
         self.emit("session_state", {"session_id": session_id, "state": "running"})
@@ -77,18 +82,30 @@ class CopilotStream:
             self.sessions.discard(session_id)
             self.sources.pop(session_id, None)
             self.speaker_overrides.pop(session_id, None)
+            self._forget_partials(session_id)
 
     def close(self, session_id):
         self.provider.close(session_id)
         self.sessions.discard(session_id)
         self.sources.pop(session_id, None)
         self.speaker_overrides.pop(session_id, None)
+        self._forget_partials(session_id)
+
+    def _forget_partials(self, session_id):
+        # ASR 泵线程可能并发写入：list(dict) 在 C 层一次性拍快照，避免迭代中途字典变更
+        for key in list(self._last_partials):
+            if key[0] == session_id:
+                self._last_partials.pop(key, None)
 
     def _error(self, session_id, message):
         self.emit("error", {"session_id": session_id, "message": message})
 
     def _handle_result(self, session_id, result):
         result = self._apply_speaker_override(session_id, result)
+        if self._is_repeated_partial(session_id, result):
+            if self.result_handler:
+                self.result_handler(session_id, result)
+            return
         event = "transcript_final" if result.is_final else "transcript_partial"
         payload = {
             "session_id": session_id,
@@ -104,6 +121,17 @@ class CopilotStream:
         self.emit(event, payload)
         if self.result_handler:
             self.result_handler(session_id, result)
+
+    def _is_repeated_partial(self, session_id, result):
+        key = (session_id, result.source or "mixed")
+        if result.is_final:
+            self._last_partials.pop(key, None)
+            return False
+        signature = (result.text, result.speaker)
+        if self._last_partials.get(key) == signature:
+            return True
+        self._last_partials[key] = signature
+        return False
 
     def _apply_speaker_override(self, session_id, result):
         overrides = self.speaker_overrides.get(session_id, {})

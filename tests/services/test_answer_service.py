@@ -145,3 +145,16 @@ def test_answer_points_strip_model_list_ordinals_before_fact_check():
 
     assert result["answer_points"] == ["检查应用日志", "查看数据库执行计划"]
     assert result["fact_guard_triggered"] is False
+
+
+def test_unsupported_numbers_reuses_context_number_set():
+    from services.answer_service import _context_numbers, _unsupported_numbers
+
+    context = "简历：负责 3 个项目，QPS 提升 20%，团队 12 人。" * 200
+    _context_numbers.cache_clear()
+    assert _unsupported_numbers("提升 20%", context) == set()
+    assert _unsupported_numbers("带了 12 人", context) == set()
+    assert _unsupported_numbers("节省 99%", context) == {"99"}
+    assert _unsupported_numbers("没有数字", context) == set()
+    info = _context_numbers.cache_info()
+    assert info.misses == 1 and info.hits == 2

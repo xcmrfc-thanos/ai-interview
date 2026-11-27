@@ -2,6 +2,7 @@
 
 import json
 import re
+from functools import lru_cache
 import time
 
 
@@ -194,10 +195,16 @@ def _completed_payload(session_id, result, partial):
     }
 
 
+@lru_cache(maxsize=32)
+def _context_numbers(context_text):
+    return frozenset(value.rstrip("%") for value in NUMBER_PATTERN.findall(context_text))
+
+
 def _unsupported_numbers(text, context_text):
-    source = {value.rstrip("%") for value in NUMBER_PATTERN.findall(context_text or "")}
     generated = {value.rstrip("%") for value in NUMBER_PATTERN.findall(text or "")}
-    return generated - source
+    if not generated:
+        return generated
+    return generated - _context_numbers(context_text or "")
 
 
 def _guard_unverified_numbers(result, context_text):

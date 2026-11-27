@@ -67,7 +67,8 @@ def register_copilot_ws(app):
         provider_factory = lambda: MicaVoiceProvider(  # noqa: E731
             lambda source="mixed": create_asr_client(source=source)
         )
-        answer_service = AnswerService(_stream_llm)
+        # React 前端自行逐字平滑上屏（useSmoothText），服务端不再逐片 sleep 30ms 拖慢回答流；与 Java 端一致
+        answer_service = AnswerService(_stream_llm, emit_interval=0)
         context_service = ContextService()
         utterance_service = UtteranceService()
 
@@ -94,16 +95,19 @@ def register_copilot_ws(app):
                 except Exception:
                     pass
 
+        def dispatch_result(business_id, result):
+            # 非面试官的 partial 在 UtteranceService.accept_partial 中必然直接忽略、不改状态，
+            # 无需为它开线程、推 app context、查库（auto 模式下约占一半 partial）
+            if not result.is_final and result.speaker != "interviewer":
+                return
+            threading.Thread(target=_process_result, args=(business_id, result), daemon=True).start()
+
         def get_stream():
             if state["stream"] is None:
                 state["stream"] = CopilotStream(
                     provider_factory(),
                     lambda event, payload: _translate_stream_event(event, payload),
-                    result_handler=lambda business_id, result: threading.Thread(
-                        target=_process_result,
-                        args=(business_id, result),
-                        daemon=True,
-                    ).start(),
+                    result_handler=dispatch_result,
                 )
             return state["stream"]
 

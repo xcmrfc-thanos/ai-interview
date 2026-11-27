@@ -1,4 +1,10 @@
-/** PCM16 采集 AudioWorklet：线性插值重采样至 16kHz 并按 100ms 分帧输出。 */
+/**
+ * PCM16 采集 AudioWorklet：线性插值重采样至 16kHz 并按 100ms 分帧输出。
+ *
+ * 重采样相位跨 128 样本块连续：每块各自从 0 起算会丢掉小数部分，
+ * 48kHz 下实际只产出约 15750 样本/秒（音频被加速约 1.6%）。
+ * 帧直接写入预分配的 Int16Array，避免音频线程里装箱数组 push/splice 的分配与搬移。
+ */
 class Pcm16CaptureProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -6,16 +12,22 @@ class Pcm16CaptureProcessor extends AudioWorkletProcessor {
     this.targetSampleRate = opts.targetSampleRate || 16000;
     this.frameSize = opts.frameSize || 1600;
     this.resampleRatio = sampleRate / this.targetSampleRate;
-    this.audioBuffer = [];
+    // 下一个输出样本在当前块中的读取位置；-1 ≤ position < 0 表示落在上一块末样本与本块首样本之间
+    this.position = 0;
+    this.prevSample = 0;
+    this.frame = new Int16Array(this.frameSize);
+    this.frameLength = 0;
   }
 
-  flushFrame(frameSamples) {
-    var pcm = new Int16Array(frameSamples.length);
-    for (var j = 0; j < frameSamples.length; j++) {
-      var s = frameSamples[j];
-      pcm[j] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  pushSample(sample) {
+    var s = sample < -1 ? -1 : sample > 1 ? 1 : sample;
+    this.frame[this.frameLength++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    if (this.frameLength === this.frameSize) {
+      var buffer = this.frame.buffer;
+      this.port.postMessage({ type: "pcm", pcm: buffer }, [buffer]);
+      this.frame = new Int16Array(this.frameSize);
+      this.frameLength = 0;
     }
-    this.port.postMessage({ type: "pcm", pcm: pcm.buffer }, [pcm.buffer]);
   }
 
   process(inputs) {
@@ -25,19 +37,19 @@ class Pcm16CaptureProcessor extends AudioWorkletProcessor {
     }
     var channel = input[0];
     var inputLen = channel.length;
-    var outputLen = Math.floor(inputLen / this.resampleRatio);
-    for (var i = 0; i < outputLen; i++) {
-      var position = i * this.resampleRatio;
+    var ratio = this.resampleRatio;
+    var prev = this.prevSample;
+    var position = this.position;
+    while (position < inputLen - 1) {
       var left = Math.floor(position);
-      var right = Math.min(left + 1, inputLen - 1);
       var weight = position - left;
-      var sample = channel[left] * (1 - weight) + channel[right] * weight;
-      this.audioBuffer.push(Math.max(-1, Math.min(1, sample)));
+      var a = left < 0 ? prev : channel[left];
+      var b = channel[left + 1];
+      this.pushSample(a + (b - a) * weight);
+      position += ratio;
     }
-    while (this.audioBuffer.length >= this.frameSize) {
-      var frame = this.audioBuffer.splice(0, this.frameSize);
-      this.flushFrame(frame);
-    }
+    this.position = position - inputLen;
+    this.prevSample = channel[inputLen - 1];
     return true;
   }
 }

@@ -56,7 +56,7 @@ def _list_item(resume: Resume) -> dict:
 
 
 @router.post("/resumes")
-async def upload_resume(
+def upload_resume(
     session: ApplicantSession,
     db: DbSession,
     response: Response,
@@ -89,7 +89,7 @@ async def upload_resume(
 
     upload_dir = load_settings().upload_dir
     target = upload_dir / safe_name
-    content = await file.read()
+    content = file.file.read()
     if not content:
         response.status_code = 500
         return {"success": False, "message": "文件保存失败"}

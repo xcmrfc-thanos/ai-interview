@@ -34,7 +34,8 @@ export type TrackKey = "microphone" | "system" | "mixed";
 export type CaptureMode = "auto" | "local" | "remote";
 type Side = "candidate" | "interviewer";
 
-export type TranscriptMessage = { text: string; side: Side; name: string; time: string };
+/** id 单调递增，作为列表 key：超出上限从头部裁剪时，已渲染气泡的 key 不随下标位移。 */
+export type TranscriptMessage = { id: number; text: string; side: Side; name: string; time: string };
 
 type WsEvent = Record<string, unknown> & { event: string };
 
@@ -50,6 +51,7 @@ export function useCopilotSession(planId: number | null) {
   const lastTranscribeAtRef = useRef(0);
   /** 已确认 final 片段前缀，与 current 合并后构成整句。 */
   const transcriptPrefixRef = useRef("");
+  const messageIdRef = useRef(0);
 
   const [connStateKey, setConnStateKey] = useState<ConnStateKey>("idle");
   const [wsError, setWsError] = useState("");
@@ -179,7 +181,10 @@ export function useCopilotSession(planId: number | null) {
         }
         const time = nowTime();
         setMessages((list) =>
-          trimMessages([...list, { text, side, name: side === "candidate" ? "我" : "面试官", time }]),
+          trimMessages([
+            ...list,
+            { id: ++messageIdRef.current, text, side, name: side === "candidate" ? "我" : "面试官", time },
+          ]),
         );
         announceLive(`${side === "candidate" ? "我" : "面试官"}：${text}`);
         transcriptPrefixRef.current = "";
@@ -277,13 +282,6 @@ export function useCopilotSession(planId: number | null) {
       createAnswerBuffer({
         minDeltaIntervalMs: 50,
         onAppendText: (chunk) => setReferenceAnswer((prev) => prev + chunk),
-        onApplyPoints: (text) => {
-          try {
-            setAnswerPoints(JSON.parse(text));
-          } catch {
-            setAnswerPoints([text]);
-          }
-        },
       }),
     [],
   );
@@ -742,10 +740,16 @@ export function useCopilotSession(planId: number | null) {
         stream.getTracks().forEach((track) => track.stop());
       });
       mediaStreamsRef.current = new Map();
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      const ws = wsRef.current;
+      if (ws && ws.readyState !== WebSocket.CLOSED) {
         wsClosedByUserRef.current = true;
-        wsRef.current.close();
+        ws.onopen = null;
+        ws.onmessage = null;
+        ws.onclose = null;
+        ws.onerror = null;
+        ws.close();
       }
+      wsRef.current = null;
     };
   }, []);
 

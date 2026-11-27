@@ -61,15 +61,15 @@ def _owned_plan(db, user_id: int, plan_id: int) -> InterviewPlan | None:
     )
 
 
-def _owned_session(db, user_id: int, session_id: int) -> CopilotSession | None:
-    return db.scalar(
-        select(CopilotSession)
-        .options(selectinload(CopilotSession.turns))
-        .where(
-            CopilotSession.session_id == session_id,
-            CopilotSession.user_id == user_id,
-        )
+def _owned_session(db, user_id: int, session_id: int, with_turns: bool = False) -> CopilotSession | None:
+    # 只有详情接口需要 turns；pause/resume/end 只改状态列，不必把整场轮次都加载出来
+    query = select(CopilotSession).where(
+        CopilotSession.session_id == session_id,
+        CopilotSession.user_id == user_id,
     )
+    if with_turns:
+        query = query.options(selectinload(CopilotSession.turns))
+    return db.scalar(query)
 
 
 @router.post("/copilot/sessions")
@@ -109,7 +109,7 @@ def create_session(body: CreateSessionBody, session: ApplicantSession, db: DbSes
 
 @router.get("/copilot/sessions/{session_id}")
 def get_session(session_id: int, session: ApplicantSession, db: DbSession, response: Response):
-    copilot_session = _owned_session(db, session.user_id, session_id)
+    copilot_session = _owned_session(db, session.user_id, session_id, with_turns=True)
     if copilot_session is None:
         response.status_code = 404
         return {"success": False, "message": "资源不存在"}

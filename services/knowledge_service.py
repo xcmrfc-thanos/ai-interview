@@ -102,9 +102,10 @@ class KnowledgeService:
 
     def search(self, user_id, query, tech_tags=None, role_tags=None, difficulty=None, limit=5):
         candidates = KnowledgeItem.query.filter_by(user_id=user_id, is_enabled=True).all()
+        terms = _query_terms(query)
         scored = []
         for item in candidates:
-            score = _score(item, query, tech_tags or [], role_tags or [], difficulty)
+            score = _score(item, query, tech_tags or [], role_tags or [], difficulty, terms=terms)
             if score > 0:
                 scored.append((score, item))
         scored.sort(key=lambda pair: (-pair[0], pair[1].item_id))
@@ -158,8 +159,16 @@ def _content_hash(data):
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
-def _score(item, query, tech_tags, role_tags, difficulty):
-    terms = [term.casefold() for term in re.findall(r"[\w\u4e00-\u9fff]+", query or "") if term]
+_TERM_PATTERN = re.compile(r"[\w\u4e00-\u9fff]+")
+
+
+def _query_terms(query):
+    return [term.casefold() for term in _TERM_PATTERN.findall(query or "") if term]
+
+
+def _score(item, query, tech_tags, role_tags, difficulty, terms=None):
+    if terms is None:
+        terms = _query_terms(query)
     title = item.title.casefold()
     question = item.question.casefold()
     body = " ".join([item.core_conclusion or "", item.standard_answer or ""]).casefold()

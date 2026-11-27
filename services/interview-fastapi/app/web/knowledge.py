@@ -100,7 +100,7 @@ def delete_knowledge(item_id: int, session: ApplicantSession, db: DbSession, res
 
 
 @router.post("/knowledge/import")
-async def import_knowledge(
+def import_knowledge(
     session: ApplicantSession,
     db: DbSession,
     response: Response,
@@ -114,7 +114,7 @@ async def import_knowledge(
     try:
         with tempfile.TemporaryDirectory(prefix="knowledge-import-") as directory:
             target = Path(directory) / filename
-            target.write_bytes(await file.read())
+            target.write_bytes(file.file.read())
             result = KnowledgeService(db).import_file(session.user_id, target)
     except (OSError, TypeError, ValueError) as error:
         response.status_code = 400

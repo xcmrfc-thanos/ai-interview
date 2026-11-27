@@ -8,16 +8,22 @@ export type PcmRecorderOptions = {
 };
 
 const WORKLET_URL = "/audio/pcm16-worklet.js";
-let workletModuleReady: Promise<boolean> | null = null;
+/**
+ * addModule 只对调用它的那个 AudioContext 注册处理器，必须按 context 缓存：
+ * 全局缓存会让第二路轨道 / 停止后重开的新 context 跳过注册，构造 AudioWorkletNode 时直接抛错。
+ */
+const workletModuleReady = new WeakMap<BaseAudioContext, Promise<boolean>>();
 
 function loadWorkletModule(context: AudioContext): Promise<boolean> {
-  if (!workletModuleReady) {
-    workletModuleReady = context.audioWorklet
+  let ready = workletModuleReady.get(context);
+  if (!ready) {
+    ready = context.audioWorklet
       .addModule(WORKLET_URL)
       .then(() => true)
       .catch(() => false);
+    workletModuleReady.set(context, ready);
   }
-  return workletModuleReady;
+  return ready;
 }
 
 export class PcmStreamRecorder {
@@ -55,12 +61,18 @@ export class PcmStreamRecorder {
     this.source = this.context.createMediaStreamSource(this.stream);
 
     const useWorklet = !!(this.context.audioWorklet && (await loadWorkletModule(this.context)));
-    if (useWorklet && this.context.audioWorklet) {
-      this.worklet = new AudioWorkletNode(this.context, "pcm16-capture-processor", {
-        numberOfInputs: 1,
-        numberOfOutputs: 0,
-        processorOptions: { targetSampleRate: this.targetSampleRate, frameSize: this.frameSize },
-      });
+    if (useWorklet) {
+      try {
+        this.worklet = new AudioWorkletNode(this.context, "pcm16-capture-processor", {
+          numberOfInputs: 1,
+          numberOfOutputs: 0,
+          processorOptions: { targetSampleRate: this.targetSampleRate, frameSize: this.frameSize },
+        });
+      } catch {
+        this.worklet = null; // 构造失败时回退 ScriptProcessor，而不是让整次采集失败
+      }
+    }
+    if (this.worklet) {
       this.worklet.port.onmessage = (event: MessageEvent) => {
         const data = event.data as { type: string; pcm: ArrayBuffer };
         if (data.type === "pcm") {

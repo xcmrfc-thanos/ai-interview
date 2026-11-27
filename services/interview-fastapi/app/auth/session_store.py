@@ -19,15 +19,28 @@ class SessionData:
     created_at: float
 
 
+_SWEEP_INTERVAL_SECONDS = 3600
+
+
 class SessionStore:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._sessions: dict[str, SessionData] = {}
+        self._last_sweep = time.time()
 
     def create(self, user_id: int, role: str, full_name: str) -> str:
         token = secrets.token_urlsafe(32)
-        data = SessionData(user_id=user_id, role=role, full_name=full_name or "", created_at=time.time())
+        now = time.time()
+        data = SessionData(user_id=user_id, role=role, full_name=full_name or "", created_at=now)
         with self._lock:
+            # 被遗弃的 token 只有再次 get 时才会惰性过期；登录时顺带按小时清扫一次，防止常驻增长
+            if now - self._last_sweep > _SWEEP_INTERVAL_SECONDS:
+                self._sessions = {
+                    key: value
+                    for key, value in self._sessions.items()
+                    if now - value.created_at <= SESSION_TTL_SECONDS
+                }
+                self._last_sweep = now
             self._sessions[token] = data
         return token
 

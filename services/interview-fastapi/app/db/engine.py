@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -30,10 +30,25 @@ def resolve_database_url(settings: Settings | None = None) -> str:
     return sqlite_url_from_path(settings.database_path)
 
 
+def _apply_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
+    # 与 Java SqlitePragmas 对齐：WAL 让读写不互斥（后台简历分析提交时不阻塞请求读），
+    # synchronous=NORMAL 在 WAL 下仍保证崩溃一致性；busy 等待沿用 sqlite3 默认 timeout=5s。
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+    finally:
+        cursor.close()
+
+
 def init_engine(database_url: str | None = None) -> Engine:
     global _engine, _SessionLocal
     url = database_url or resolve_database_url()
-    _engine = create_engine(url, connect_args={"check_same_thread": False})
+    if url.startswith("sqlite"):
+        _engine = create_engine(url, connect_args={"check_same_thread": False})
+        event.listen(_engine, "connect", _apply_sqlite_pragmas)
+    else:
+        _engine = create_engine(url, pool_pre_ping=True)
     _SessionLocal = sessionmaker(bind=_engine, autoflush=False, autocommit=False)
     return _engine
 

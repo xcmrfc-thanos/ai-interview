@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Mic, MessagesSquare, RefreshCw, Check, ArrowLeft, Sparkles } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/components/page-header";
@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { useBackoffPoll } from "@/lib/use-backoff-poll";
 import { cn } from "@/lib/utils";
 import {
   asStringArray,
@@ -27,7 +28,6 @@ export function PlanDetailPage() {
   const [error, setError] = useState("");
   const [busySection, setBusySection] = useState<PackSectionKey | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(() => {
     if (!id) return;
@@ -41,24 +41,11 @@ export function PlanDetailPage() {
     load();
   }, [load]);
 
-  // 准备包生成中：2s 退避轮询直到出现 pack 或超时
-  useEffect(() => {
-    const generating =
-      plan?.preparation_status === "generating" ||
-      (!plan?.packs?.length && plan?.status === "generating");
-    if (!generating) {
-      if (pollRef.current) clearInterval(pollRef.current);
-      pollRef.current = null;
-      return;
-    }
-    if (!pollRef.current) {
-      pollRef.current = setInterval(load, 2000);
-    }
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      pollRef.current = null;
-    };
-  }, [plan, load]);
+  // 准备包生成中：2s 起退避轮询（封顶 10s，后台标签页暂停），直到生成结束
+  const generating =
+    plan?.preparation_status === "generating" ||
+    (!plan?.packs?.length && plan?.status === "generating");
+  useBackoffPoll(generating, load);
 
   const pack: PreparationPack | null = plan?.packs?.length
     ? plan.packs[plan.packs.length - 1]
