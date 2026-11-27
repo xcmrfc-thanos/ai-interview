@@ -219,16 +219,22 @@ def get_resumes():
         resumes = Resume.query.filter_by(applicant_id=applicant_id).all()
         resume_list = []
         for resume in resumes:
+            payload = _parsed_payload(resume)
             resume_list.append({
-                'id': resume.resume_id,
+                'id': resume.resume_id,  # 旧字段名，兼容旧调用方
+                'resume_id': resume.resume_id,
                 'filename': resume.filename,
                 'upload_date': resume.upload_date.isoformat(),
-                'file_url': resume.file_url
+                'file_url': resume.file_url,
+                'status': payload.get('status', 'uploaded'),
+                'analysis_status': payload.get('analysis_status', 'pending'),
+                'analysis_error': payload.get('analysis_error', ''),
+                'keywords': payload.get('keywords', []),
             })
         return jsonify({'success': True, 'resumes': resume_list})
     except Exception as e:
         print(f"Error retrieving resumes: {e}")  # 调试信息
-        return jsonify({'success': False, 'message': f'获取简历失败: {str(e)}'})
+        return jsonify({'success': False, 'message': '获取简历失败，请稍后重试'}), 500
 
 
 @resume_bp.route('/get_resumesbyUser', methods=['GET'])

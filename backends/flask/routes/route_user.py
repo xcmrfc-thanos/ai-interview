@@ -72,6 +72,12 @@ def update_user_info():
     applicant.phone = data.get('phone', applicant.phone)
     applicant.expected_position = data.get('expected_position', applicant.expected_position)
     applicant.expected_salary = data.get('expected_salary', applicant.expected_salary)
+    if 'work_years' in data:
+        # 个人设置表单以字符串提交；空串视为未填，非数字拒绝而不是静默丢弃
+        raw_years = str(data.get('work_years') or '').strip()
+        if raw_years and not raw_years.isdigit():
+            return jsonify({'success': False, 'message': '工作年限必须是非负整数'}), 400
+        applicant.work_years = int(raw_years) if raw_years else 0
     if data.get('password'):
         user.password = hash_password(data['password'])
 

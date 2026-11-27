@@ -114,3 +114,35 @@ def test_contract_doc_exists():
 
     assert (root / "docs" / "api-contract.md").is_file()
     assert (root / "docs" / "web-page-inventory.md").is_file()
+
+
+def test_resume_list_and_profile_update_follow_contract(client):
+    from models import db
+    from models.Applicant import Applicant
+    from models.Resume import Resume
+
+    email = f"contract-{secrets.token_hex(4)}@example.com"
+    password = _random_password()
+    client.post("/api/register", json={"email": email, "password": password, "confirm_password": password, "full_name": "契约"})
+    assert client.post("/api/login", json={"email": email, "password": password}).status_code == 200
+    with client.session_transaction() as session:
+        user_id = session["user_id"]
+    with application_context():
+        applicant = Applicant.query.filter_by(user_id=user_id).first()
+        db.session.add(Resume(applicant_id=applicant.applicant_id, file_url="x.pdf", filename="x.pdf",
+                              parsed_data={"status": "parsed", "analysis_status": "analyzing", "keywords": ["Go"]}))
+        db.session.commit()
+
+    resumes = client.get("/api/resumes").get_json()["resumes"]
+    assert set(resumes[0]) >= {"resume_id", "filename", "upload_date", "file_url", "status", "analysis_status", "analysis_error", "keywords"}
+    assert resumes[0]["analysis_status"] == "analyzing" and resumes[0]["keywords"] == ["Go"]
+
+    assert client.post("/api/users/update", json={"work_years": "5"}).status_code == 200
+    assert client.get("/api/users").get_json()["user"]["work_years"] == 5
+    assert client.post("/api/users/update", json={"work_years": "五年"}).status_code == 400
+
+
+def application_context():
+    import app as application
+
+    return application.app.app_context()

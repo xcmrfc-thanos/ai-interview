@@ -9,3 +9,10 @@ import os
 # SPA 托管是部署选择（同源托管 frontend/dist）；开启会让页面 GET 被 index.html 接管，
 # 掩盖 legacy 路由的 302 鉴权行为。测试统一按"未启用"基线断言。
 os.environ["SPA_ENABLED"] = "0"
+
+# 测试一律使用临时库：部分契约测试直接 import app（默认连仓库根 instance/ai_interview_local.db），
+# 不重定向就会把测试账号写进真实运行库。必须在任何测试模块 import app 之前设置。
+import tempfile
+
+_TEST_DB_DIR = tempfile.mkdtemp(prefix="ai-interview-tests-")
+os.environ["AI_INTERVIEW_DATABASE_URL"] = f"sqlite:///{_TEST_DB_DIR}/test.db"

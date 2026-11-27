@@ -351,7 +351,9 @@ def _plan_dict(plan, include_packs=False):
         "updated_at": plan.updated_at.isoformat() if plan.updated_at else None,
     }
     if include_packs:
-        value["preparations"] = [_pack_dict(pack) for pack in plan.preparation_packs]
+        packs = [_pack_dict(pack) for pack in plan.preparation_packs]
+        value["packs"] = packs  # 契约 §4 字段名
+        value["preparations"] = packs  # 旧字段名，兼容既有调用方
     return value
 
 

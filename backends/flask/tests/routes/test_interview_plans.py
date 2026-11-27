@@ -263,3 +263,16 @@ def test_preparation_section_regeneration_requests_only_the_selected_field():
     assert response.get_json()["preparation"]["intro_60"] == "按当前岗位重写的自我介绍"
     assert len(captured) == 1
     assert "intro_30" not in captured[0][1]["content"]
+
+
+def test_plan_detail_exposes_packs_per_contract():
+    app = build_app()
+    client = app.test_client()
+    login(client)
+    plan_id = client.post("/api/interview-plans", json=plan_payload()).get_json()["plan"]["plan_id"]
+
+    plan = client.get(f"/api/interview-plans/{plan_id}").get_json()["plan"]
+
+    assert len(plan["packs"]) == 1
+    assert plan["packs"][0]["pack_id"]
+    assert plan["preparations"] == plan["packs"]
