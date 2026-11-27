@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Mic, MessagesSquare, RefreshCw, Check, ArrowLeft, Sparkles } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
@@ -8,8 +8,7 @@ import { PointList } from "@/shared/ui/point-list";
 import { Progress } from "@/shared/ui/progress";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Textarea } from "@/shared/ui/textarea";
-import { api } from "@/shared/api";
-import { useBackoffPoll } from "@/shared/hooks/use-backoff-poll";
+import { errorMessage } from "@/shared/api";
 import { cn } from "@/shared/lib/utils";
 import {
   asStringArray,
@@ -19,33 +18,29 @@ import {
   type Plan,
   type PreparationPack,
 } from "../lib/plan";
+import {
+  useConfirmPack,
+  useGeneratePack,
+  usePlan,
+  useRegenerateSection,
+  useUpdatePack,
+} from "../api/plans";
 
 export function PlanDetailPage() {
   const { planId } = useParams();
   const navigate = useNavigate();
   const id = planId ? Number(planId) : null;
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [error, setError] = useState("");
+  // 准备包生成中由 usePlan 按退避间隔轮询（2s 起，封顶 10s，后台标签页暂停），生成结束自动停止
+  const planQuery = usePlan(id);
+  const plan = planQuery.data ?? null;
+  const generatePack = useGeneratePack(id ?? 0);
+  const regenerateSection = useRegenerateSection(id ?? 0);
+  const confirmPackMutation = useConfirmPack(id ?? 0);
+  const updatePack = useUpdatePack(id ?? 0);
+  const [actionError, setActionError] = useState("");
   const [busySection, setBusySection] = useState<PackSectionKey | null>(null);
-  const [confirming, setConfirming] = useState(false);
-
-  const load = useCallback(() => {
-    if (!id) return;
-    api
-      .get<{ plan: Plan }>(`/api/interview-plans/${id}`)
-      .then((data) => setPlan(data.plan))
-      .catch((err: Error) => setError(err.message));
-  }, [id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // 准备包生成中：2s 起退避轮询（封顶 10s，后台标签页暂停），直到生成结束
-  const generating =
-    plan?.preparation_status === "generating" ||
-    (!plan?.packs?.length && plan?.status === "generating");
-  useBackoffPoll(generating, load);
+  const error = actionError || (planQuery.isError ? errorMessage(planQuery.error, "计划加载失败，请稍后重试") : "");
+  const confirming = confirmPackMutation.isPending;
 
   const pack: PreparationPack | null = plan?.packs?.length
     ? plan.packs[plan.packs.length - 1]
@@ -54,13 +49,11 @@ export function PlanDetailPage() {
   async function regenerate(field: PackSectionKey) {
     if (!id || !pack) return;
     setBusySection(field);
+    setActionError("");
     try {
-      await api.post(
-        `/api/interview-plans/${id}/preparation/${pack.pack_id}/sections/${field}/regenerate`,
-      );
-      load();
+      await regenerateSection.mutateAsync({ packId: pack.pack_id, field });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "重生成失败");
+      setActionError(errorMessage(err, "重生成失败"));
     } finally {
       setBusySection(null);
     }
@@ -68,26 +61,21 @@ export function PlanDetailPage() {
 
   async function confirmPack() {
     if (!id || !pack) return;
-    setConfirming(true);
+    setActionError("");
     try {
-      await api.post(`/api/interview-plans/${id}/preparation/${pack.pack_id}/confirm`);
-      load();
+      await confirmPackMutation.mutateAsync(pack.pack_id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "确认失败");
-    } finally {
-      setConfirming(false);
+      setActionError(errorMessage(err, "确认失败"));
     }
   }
 
   async function saveSection(field: PackSectionKey, value: string) {
     if (!id || !pack) return;
+    setActionError("");
     try {
-      await api.patch(`/api/interview-plans/${id}/preparation/${pack.pack_id}`, {
-        [field]: value,
-      });
-      load();
+      await updatePack.mutateAsync({ packId: pack.pack_id, changes: { [field]: value } });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存失败");
+      setActionError(errorMessage(err, "保存失败"));
     }
   }
 
@@ -182,12 +170,13 @@ export function PlanDetailPage() {
               </p>
               {plan.preparation_status !== "generating" ? (
                 <Button
+                  loading={generatePack.isPending}
                   onClick={async () => {
+                    setActionError("");
                     try {
-                      await api.post(`/api/interview-plans/${id}/preparation`);
-                      load();
+                      await generatePack.mutateAsync();
                     } catch (err) {
-                      setError(err instanceof Error ? err.message : "生成失败");
+                      setActionError(errorMessage(err, "生成失败"));
                     }
                   }}
                 >

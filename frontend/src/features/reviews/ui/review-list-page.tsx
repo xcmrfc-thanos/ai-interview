@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { ClipboardCheck, ArrowRight } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -6,33 +6,16 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { CardSkeleton } from "@/shared/ui/skeleton";
-import { api } from "@/shared/api";
-
-type Review = {
-  review_id: number;
-  plan_id?: number;
-  source_type: string;
-  source_id?: number;
-  summary?: string;
-  created_at?: string;
-};
+import { useReviews } from "../api/reviews";
 
 const SOURCE_LABEL: Record<string, string> = { copilot: "实时 Copilot", mock: "模拟面试" };
 
 export function ReviewListPage() {
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
   const [sourceType, setSourceType] = useState("");
-
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (sourceType) params.set("source_type", sourceType);
-    api
-      .get<{ reviews: Review[] }>(`/api/reviews?${params}`)
-      .then((data) => setReviews(data.reviews))
-      .catch(() => setReviews([]))
-      .finally(() => setLoading(false));
-  }, [sourceType]);
+  // 切换来源筛选时保留上一份结果（keepPreviousData），列表不闪空
+  const reviewsQuery = useReviews(sourceType);
+  const reviews = reviewsQuery.data ?? [];
+  const loading = reviewsQuery.isPending;
 
   return (
     <>

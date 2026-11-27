@@ -1,39 +1,27 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Mic, Play, Square, Trash2 } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { api } from "@/shared/api";
-
-type UserProfile = {
-  full_name?: string;
-  email?: string;
-  phone?: string;
-  expected_position?: string;
-  expected_salary?: number | string;
-  work_years?: number | string;
-};
-
-type VoiceProfile = {
-  available: boolean;
-  audio_url?: string | null;
-  original_filename?: string | null;
-  updated_at?: string | null;
-};
+import { errorMessage } from "@/shared/api";
+import { useDeleteVoice, useProfile, useUpdateProfile, useUploadVoice, useVoiceProfile } from "../api/profile";
 
 const MAX_RECORD_SECONDS = 30;
 
 export function ProfilePage() {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [voice, setVoice] = useState<VoiceProfile | null>(null);
+  const user = useProfile().data ?? null;
+  const voice = useVoiceProfile().data ?? null;
+  const updateProfile = useUpdateProfile();
+  const uploadVoice = useUploadVoice();
+  const deleteVoiceMutation = useDeleteVoice();
+  const saving = updateProfile.isPending;
+  const uploadingVoice = uploadVoice.isPending;
   const [message, setMessage] = useState("");
-  const [saving, setSaving] = useState(false);
 
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [uploadingVoice, setUploadingVoice] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -41,16 +29,7 @@ export function ProfilePage() {
   const previewUrlRef = useRef<string | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
 
-  const load = useCallback(() => {
-    api.get<{ user: UserProfile }>("/api/users").then((data) => setUser(data.user)).catch(() => undefined);
-    api
-      .get<{ voice_profile: VoiceProfile }>("/api/users/voice-profile")
-      .then((data) => setVoice(data.voice_profile))
-      .catch(() => undefined);
-  }, []);
-
   useEffect(() => {
-    load();
     // 卸载时释放录音资源与 Object URL（对齐 U5 资源清理）
     return () => {
       releaseRecording();
@@ -84,16 +63,12 @@ export function ProfilePage() {
     }
     const password = String(form.get("password") ?? "");
     if (password) body.password = password;
-    setSaving(true);
     setMessage("");
     try {
-      await api.post("/api/users/update", body);
+      await updateProfile.mutateAsync(body);
       setMessage("已保存");
-      load();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "保存失败");
-    } finally {
-      setSaving(false);
+      setMessage(errorMessage(err, "保存失败"));
     }
   }
 
@@ -111,14 +86,9 @@ export function ProfilePage() {
       recorder.start();
       setRecording(true);
       setElapsed(0);
+      // 计时只做 +1（updater 保持纯函数）；到时长上限的自动停止放在下面的 effect 里
       timerRef.current = setInterval(() => {
-        setElapsed((s) => {
-          if (s + 1 >= MAX_RECORD_SECONDS) {
-            stopRecording();
-            return MAX_RECORD_SECONDS;
-          }
-          return s + 1;
-        });
+        setElapsed((s) => Math.min(s + 1, MAX_RECORD_SECONDS));
       }, 1000);
     } catch {
       setMessage("无法访问麦克风，请检查浏览器权限");
@@ -136,33 +106,33 @@ export function ProfilePage() {
   async function uploadRecording() {
     if (!chunksRef.current.length) return;
     const blob = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || "audio/webm" });
-    const data = new FormData();
-    data.set("audio", new File([blob], "voice-profile.webm", { type: blob.type }));
-    setUploadingVoice(true);
     try {
-      const res = await api.upload<{ voice_profile: VoiceProfile }>("/api/users/voice-profile", data);
-      setVoice(res.voice_profile);
+      await uploadVoice.mutateAsync(new File([blob], "voice-profile.webm", { type: blob.type }));
       setMessage("语音档案已更新");
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "语音档案上传失败");
+      setMessage(errorMessage(err, "语音档案上传失败"));
     } finally {
-      setUploadingVoice(false);
       chunksRef.current = [];
     }
   }
 
   async function deleteVoice() {
     try {
-      const res = await api.delete<{ voice_profile: VoiceProfile }>("/api/users/voice-profile");
-      setVoice(res.voice_profile);
+      await deleteVoiceMutation.mutateAsync(undefined);
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
         previewUrlRef.current = null;
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "删除失败");
+      setMessage(errorMessage(err, "删除失败"));
     }
   }
+
+  // 录满时长上限自动停止（副作用不放在 setState updater 里，StrictMode 下 updater 会被调用两次）
+  useEffect(() => {
+    if (recording && elapsed >= MAX_RECORD_SECONDS) stopRecording();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, elapsed]);
 
   return (
     <>

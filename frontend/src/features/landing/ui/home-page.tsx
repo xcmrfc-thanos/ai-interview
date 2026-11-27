@@ -17,7 +17,7 @@ import {
 import { Button } from "@/shared/ui/button";
 import { ScoreRing } from "@/shared/ui/score-ring";
 import { ThemeToggle } from "@/features/preferences";
-import { useAuth } from "@/features/session";
+import { useSessionRole } from "@/features/session";
 
 // 公开首页：打字机 Hero 演示 + 能力六宫格 + 工作流 + 复盘评分环
 // 设计移植自 P5 移除的 templates/common/index.html（React + 设计令牌重写）
@@ -160,11 +160,7 @@ function SectionHead({ kicker, title, copy }: { kicker: string; title: string; c
 }
 
 export function HomePage() {
-  const { role, checked, checkRole } = useAuth();
-  useEffect(() => {
-    if (!checked) void checkRole();
-  }, [checked, checkRole]);
-  const loggedIn = checked && role === "applicant";
+  const loggedIn = useSessionRole().data === "applicant";
 
   return (
     <div className="flex min-h-screen flex-col">

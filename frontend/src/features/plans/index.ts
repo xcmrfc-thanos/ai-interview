@@ -1,4 +1,5 @@
 export { PlanListPage } from "./ui/plan-list-page"
 export { PlanDetailPage } from "./ui/plan-detail-page"
+export { usePlan, usePlans } from "./api/plans"
 export { asStringArray, techTagsOf } from "./lib/plan"
 export type { Plan } from "./lib/plan"

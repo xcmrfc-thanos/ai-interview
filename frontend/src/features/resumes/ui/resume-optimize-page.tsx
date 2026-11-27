@@ -1,80 +1,45 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, FileSearch } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Badge } from "@/shared/ui/badge";
-import { api } from "@/shared/api";
-
-type Suggestion = { suggestion_id: string; original?: string; rewritten?: string; reason?: string };
-type Optimization = {
-  optimization_id: number;
-  status: string;
-  matches?: string[];
-  gaps?: string[];
-  keywords?: string[];
-  suggestions?: Suggestion[];
-  confirmed_suggestion_ids?: string[];
-};
+import { errorMessage } from "@/shared/api";
+import { useConfirmSuggestion, useCreateOptimization, useLatestOptimization } from "../api/resumes";
 
 // 简历优化：对照 JD 生成候选改写（不覆盖原简历），逐条人工确认
 export function ResumeOptimizePage() {
   const [params] = useSearchParams();
   const planId = params.get("plan_id");
-  const [optimization, setOptimization] = useState<Optimization | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState("");
-  const [confirmed, setConfirmed] = useState<string[]>([]);
-
-  const load = useCallback(() => {
-    if (!planId) {
-      setLoading(false);
-      return;
-    }
-    api
-      .get<{ optimization: Optimization }>(
-        `/api/resume-optimizations/latest?plan_id=${planId}`,
-      )
-      .then((data) => {
-        setOptimization(data.optimization);
-        setConfirmed(data.optimization.confirmed_suggestion_ids ?? []);
-      })
-      .catch(() => setOptimization(null))
-      .finally(() => setLoading(false));
-  }, [planId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const optimizationQuery = useLatestOptimization(planId);
+  const optimization = optimizationQuery.data ?? null;
+  const loading = optimizationQuery.isPending && !!planId;
+  const createOptimization = useCreateOptimization(planId);
+  const confirmMutation = useConfirmSuggestion(planId);
+  const generating = createOptimization.isPending;
+  const confirmed = optimization?.confirmed_suggestion_ids ?? [];
+  const [actionError, setActionError] = useState("");
+  const error =
+    actionError || (optimizationQuery.isError ? errorMessage(optimizationQuery.error, "优化结果加载失败，请稍后重试") : "");
 
   async function generate() {
     if (!planId) return;
-    setGenerating(true);
-    setError("");
+    setActionError("");
     try {
-      const data = await api.post<{ optimization: Optimization }>("/api/resume-optimizations", {
-        plan_id: Number(planId),
-      });
-      setOptimization(data.optimization);
-      setConfirmed(data.optimization.confirmed_suggestion_ids ?? []);
+      await createOptimization.mutateAsync();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "生成失败");
-    } finally {
-      setGenerating(false);
+      setActionError(errorMessage(err, "生成失败"));
     }
   }
 
   async function confirmSuggestion(sid: string) {
     if (!optimization) return;
+    setActionError("");
     try {
-      await api.post(
-        `/api/resume-optimizations/${optimization.optimization_id}/suggestions/${sid}/confirm`,
-      );
-      setConfirmed((list) => (list.includes(sid) ? list : [...list, sid]));
+      await confirmMutation.mutateAsync({ optimizationId: optimization.optimization_id, suggestionId: sid });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "确认失败");
+      setActionError(errorMessage(err, "确认失败"));
     }
   }
 

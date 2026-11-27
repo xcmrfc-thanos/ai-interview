@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Plus, FolderKanban, ArrowRight } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
@@ -18,15 +18,16 @@ import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { CardSkeleton } from "@/shared/ui/skeleton";
 import { toast } from "@/shared/ui/toast";
-import { api, ApiError } from "@/shared/api";
-import { techTagsOf, type Plan } from "../lib/plan";
+import { errorMessage } from "@/shared/api";
+import { useCreatePlan, usePlans } from "../api/plans";
+import { techTagsOf } from "../lib/plan";
 
 export function PlanListPage() {
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
+  const plansQuery = usePlans();
+  const plans = plansQuery.data ?? [];
+  const createPlan = useCreatePlan();
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // 首页/顶栏「新建计划」入口带 ?create=1，进页自动打开弹窗
@@ -37,26 +38,12 @@ export function PlanListPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    api
-      .get<{ plans: Plan[] }>("/api/interview-plans")
-      .then((data) => setPlans(data.plans))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    setSubmitting(true);
     setError("");
     try {
-      const data = await api.post<{ plan: Plan; next_action?: string }>("/api/interview-plans", {
+      const data = await createPlan.mutateAsync({
         company_name: String(form.get("company_name") || "").trim(),
         position_name: String(form.get("position_name") || "").trim(),
         job_description: String(form.get("job_description") || "").trim(),
@@ -68,13 +55,10 @@ export function PlanListPage() {
       });
       setCreating(false);
       toast.success(`已创建「${data.plan.company_name}」的计划，准备包生成中`);
-      load();
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "创建失败，请稍后重试";
+      const message = errorMessage(err, "创建失败，请稍后重试");
       setError(message);
       toast.error(message);
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -91,12 +75,12 @@ export function PlanListPage() {
         }
       />
       <div className="px-4 py-5 md:px-6">
-        {error && !creating ? (
+        {plansQuery.isError ? (
           <p role="alert" className="mb-3 text-sm text-destructive">
-            {error}
+            {errorMessage(plansQuery.error, "计划列表加载失败，请稍后重试")}
           </p>
         ) : null}
-        {loading ? (
+        {plansQuery.isPending ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <CardSkeleton key={i} />
@@ -195,7 +179,7 @@ export function PlanListPage() {
               <Button type="button" variant="ghost" onClick={() => setCreating(false)}>
                 取消
               </Button>
-              <Button type="submit" loading={submitting}>
+              <Button type="submit" loading={createPlan.isPending}>
                 创建计划
               </Button>
             </DialogFooter>

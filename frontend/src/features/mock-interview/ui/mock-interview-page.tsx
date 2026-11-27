@@ -14,38 +14,16 @@ import { Card, CardContent } from "@/shared/ui/card";
 import { Progress } from "@/shared/ui/progress";
 import { ScoreRing } from "@/shared/ui/score-ring";
 import { Textarea } from "@/shared/ui/textarea";
-import { api } from "@/shared/api";
+import { errorMessage } from "@/shared/api";
+import { useGenerateReview } from "@/features/reviews";
+import {
+  type Evaluation,
+  type MockInterview,
+  useAnswerMockInterview,
+  useEndMockInterview,
+  useStartMockInterview,
+} from "../api/mock-interview";
 import { cn } from "@/shared/lib/utils";
-
-type MockTurn = {
-  turn_id: number;
-  turn_number: number;
-  question?: string;
-  answer?: string;
-  scores?: Record<string, number>;
-  strengths?: string[];
-  improvements?: string[];
-  status?: string;
-};
-
-type MockInterview = {
-  mock_interview_id: number;
-  plan_id: number;
-  status: "running" | "completed" | "ended";
-  current_turn_number: number;
-  question_count?: number;
-  current_question?: string | null;
-  turns?: MockTurn[];
-};
-
-type Evaluation = {
-  scores?: Record<string, number>;
-  strengths?: string[];
-  improvements?: string[];
-  fact_risks?: string[];
-  reference_points?: string[];
-  retryable?: boolean;
-};
 
 const SCORE_LABELS: Record<string, string> = {
   fact_consistency: "事实一致",
@@ -66,74 +44,64 @@ export function MockInterviewPage() {
 
   const [interview, setInterview] = useState<MockInterview | null>(null);
   const [answer, setAnswer] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [ended, setEnded] = useState(false);
   const [reviewDone, setReviewDone] = useState(false);
-  const [reviewGenerating, setReviewGenerating] = useState(false);
+  const startMutation = useStartMockInterview();
+  const answerMutation = useAnswerMockInterview();
+  const endMutation = useEndMockInterview();
+  const generateReviewMutation = useGenerateReview();
+  const submitting = answerMutation.isPending;
+  const reviewGenerating = generateReviewMutation.isPending;
 
   const start = useCallback(async () => {
     if (!planId) return;
     setError("");
     setEvaluation(null);
     try {
-      const data = await api.post<{ interview: MockInterview }>("/api/mock-interviews", { plan_id: planId });
+      const data = await startMutation.mutateAsync(planId);
       setInterview(data.interview);
       setEnded(false);
       setReviewDone(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "开局失败");
+      setError(errorMessage(err, "开局失败"));
     }
-  }, [planId]);
+  }, [planId, startMutation]);
 
   const submit = useCallback(async () => {
     if (!interview || !answer.trim()) return;
-    setSubmitting(true);
     setError("");
     try {
-      const data = await api.post<{ evaluation: Evaluation; interview: MockInterview }>(
-        `/api/mock-interviews/${interview.mock_interview_id}/answers`,
-        { answer: answer.trim() },
-      );
+      const data = await answerMutation.mutateAsync({ id: interview.mock_interview_id, answer: answer.trim() });
       setEvaluation(data.evaluation);
       setInterview(data.interview);
       setAnswer("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "提交失败");
-    } finally {
-      setSubmitting(false);
+      setError(errorMessage(err, "提交失败"));
     }
-  }, [answer, interview]);
+  }, [answer, answerMutation, interview]);
 
   const end = useCallback(async () => {
     if (!interview) return;
     try {
-      const data = await api.post<{ interview: MockInterview }>(
-        `/api/mock-interviews/${interview.mock_interview_id}/end`,
-      );
+      const data = await endMutation.mutateAsync(interview.mock_interview_id);
       setInterview(data.interview);
       setEnded(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "结束失败");
+      setError(errorMessage(err, "结束失败"));
     }
-  }, [interview]);
+  }, [endMutation, interview]);
 
   const generateReview = useCallback(async () => {
     if (!interview) return;
-    setReviewGenerating(true);
     try {
-      await api.post("/api/reviews/generate", {
-        source_type: "mock",
-        source_id: interview.mock_interview_id,
-      });
+      await generateReviewMutation.mutateAsync({ source_type: "mock", source_id: interview.mock_interview_id });
       setReviewDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "生成复盘失败");
-    } finally {
-      setReviewGenerating(false);
+      setError(errorMessage(err, "生成复盘失败"));
     }
-  }, [interview]);
+  }, [generateReviewMutation, interview]);
 
   if (!planId) {
     return <PlanHint />;

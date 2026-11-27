@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, Download } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -6,20 +5,8 @@ import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { ScoreRing } from "@/shared/ui/score-ring";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { api } from "@/shared/api";
-
-type Review = {
-  review_id: number;
-  source_type: string;
-  summary?: string;
-  question_categories?: string[];
-  scores?: { technical?: number; expression?: number; preparation?: number };
-  fact_risks?: string[];
-  expression_issues?: string[];
-  weak_topics?: string[];
-  next_actions?: string[];
-  diagnostics?: string[];
-};
+import { errorMessage } from "@/shared/api";
+import { useReview } from "../api/reviews";
 
 function ScoreStat({ label, value }: { label: string; value?: number }) {
   if (typeof value !== "number") {
@@ -67,16 +54,9 @@ function RiskList({ title, items, tone }: { title: string; items?: string[]; ton
 
 export function ReviewDetailPage() {
   const { reviewId } = useParams();
-  const [review, setReview] = useState<Review | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!reviewId) return;
-    api
-      .get<{ review: Review }>(`/api/reviews/${reviewId}`)
-      .then((data) => setReview(data.review))
-      .catch((err: Error) => setError(err.message));
-  }, [reviewId]);
+  const reviewQuery = useReview(reviewId);
+  const review = reviewQuery.data ?? null;
+  const error = reviewQuery.isError ? errorMessage(reviewQuery.error, "复盘加载失败，请稍后重试") : "";
 
   if (error) {
     return (

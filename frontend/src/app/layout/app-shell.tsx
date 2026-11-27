@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { ThemeToggle } from "@/features/preferences";
-import { useAuth } from "@/features/session";
+import { useLogout } from "@/features/session";
 import { cn } from "@/shared/lib/utils";
 import { findRoute } from "@/app/router";
 import { getNavGroups } from "@/app/router/route-manifest";
@@ -34,11 +34,11 @@ function useRouteTitle() {
 export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
-  const logout = useAuth((s) => s.logout);
+  const logout = useLogout();
   const pageTitle = useRouteTitle();
 
   async function handleLogout() {
-    await logout();
+    await logout.mutateAsync().catch(() => undefined);
     navigate("/login");
   }
 

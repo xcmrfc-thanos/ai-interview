@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   Mic,
@@ -15,20 +15,12 @@ import { Button } from "@/shared/ui/button";
 import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
 import { PointList } from "@/shared/ui/point-list";
-import { api } from "@/shared/api";
+import { errorMessage } from "@/shared/api";
 import { useCopilotSession, type CaptureMode } from "../model/use-copilot-session";
 import { kindFor } from "../lib/conn-state";
 import { cn } from "@/shared/lib/utils";
-import { asStringArray } from "@/features/plans";
-
-type Plan = {
-  plan_id: number;
-  company_name: string;
-  position_name: string;
-  level?: string | null;
-  status?: string;
-  tech_tags?: string | string[] | null;
-};
+import { asStringArray, usePlan, usePlans } from "@/features/plans";
+import { useGenerateReview } from "@/features/reviews";
 
 type ModeOption = { value: CaptureMode; label: string };
 
@@ -50,37 +42,29 @@ export function CopilotPage() {
   const [params] = useSearchParams();
   const planIdParam = params.get("plan_id");
   const planId = planIdParam ? Number(planIdParam) : null;
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [planError, setPlanError] = useState("");
+  // 计划上下文与计划详情页共用 ["plans", id] 缓存
+  const planQuery = usePlan(planId);
+  const plan = planQuery.data ?? null;
+  const planError = planQuery.isError ? errorMessage(planQuery.error, "请稍后重试") : "";
 
   const session = useCopilotSession(planId);
-  const [generatingReview, setGeneratingReview] = useState(false);
+  const generateReviewMutation = useGenerateReview();
+  const generatingReview = generateReviewMutation.isPending;
   const [reviewDone, setReviewDone] = useState(false);
   const [reviewError, setReviewError] = useState("");
-
-  useEffect(() => {
-    if (!planId) return;
-    api
-      .get<{ plan: Plan }>(`/api/interview-plans/${planId}`)
-      .then((data) => setPlan(data.plan))
-      .catch((err: Error) => setPlanError(err.message));
-  }, [planId]);
 
   const techTags = useMemo(() => asStringArray(plan?.tech_tags), [plan]);
 
   const generateReview = useCallback(async () => {
     if (!session.sessionId) return;
-    setGeneratingReview(true);
     setReviewError("");
     try {
-      await api.post("/api/reviews/generate", { source_type: "copilot", source_id: session.sessionId });
+      await generateReviewMutation.mutateAsync({ source_type: "copilot", source_id: session.sessionId });
       setReviewDone(true);
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : "生成复盘失败");
-    } finally {
-      setGeneratingReview(false);
+      setReviewError(errorMessage(err, "生成复盘失败"));
     }
-  }, [session]);
+  }, [generateReviewMutation, session.sessionId]);
 
   const connKind = kindFor(session.connStateKey);
   const closed = session.sessionEndedByUser && session.connStateKey === "ended";
@@ -359,16 +343,9 @@ const Bubble = memo(function Bubble({
 });
 
 function PlanPicker() {
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api
-      .get<{ plans: Plan[] }>("/api/interview-plans")
-      .then((data) => setPlans(data.plans.filter((p) => p.status !== "archived")))
-      .catch(() => setPlans([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const plansQuery = usePlans();
+  const plans = (plansQuery.data ?? []).filter((p) => p.status !== "archived");
+  const loading = plansQuery.isPending;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">

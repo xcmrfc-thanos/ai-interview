@@ -7,23 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { toast } from "@/shared/ui/toast";
-import { api } from "@/shared/api";
+import { errorMessage } from "@/shared/api";
+import { type LlmSettings, useLlmSettings, useSaveLlmSettings } from "../api/llm-settings";
 
 // 模型配置页：LLM 提供商/模型/APIKey 可视化配置。
 // apiKey 加密落库（.env 的 CONFIG_ENCRYPTION_KEY/APP_SECRET_KEY 派生密钥），
 // 明文不回显；留空 = 保留现有密钥；未保存数据库配置时运行时回退 .env。
-
-type LlmSettings = {
-  provider: string;
-  base_url: string;
-  model: string;
-  copilot_model: string;
-  think_model: string;
-  has_api_key: boolean;
-  api_key_masked: string;
-  api_key_source: "database" | "environment" | "none";
-  updated_at: string | null;
-};
 
 const PROVIDER_OPTIONS = [
   { value: "siliconflow", label: "SiliconFlow" },
@@ -38,7 +27,10 @@ const SOURCE_LABEL: Record<LlmSettings["api_key_source"], { text: string; kind: 
 };
 
 export function LlmSettingsPage() {
-  const [config, setConfig] = useState<LlmSettings | null>(null);
+  const settingsQuery = useLlmSettings();
+  const config = settingsQuery.data ?? null;
+  const saveSettings = useSaveLlmSettings();
+  const saving = saveSettings.isPending;
   const [form, setForm] = useState({
     provider: "",
     base_url: "",
@@ -47,29 +39,29 @@ export function LlmSettingsPage() {
     think_model: "",
     api_key: "",
   });
-  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [initialized, setInitialized] = useState(false);
+
+  // 配置首次到达时填充表单；之后的重拉（如保存后）不覆盖用户正在编辑的内容
+  useEffect(() => {
+    if (!config || initialized) return;
+    setForm({
+      provider: config.provider,
+      base_url: config.base_url,
+      model: config.model,
+      copilot_model: config.copilot_model,
+      think_model: config.think_model,
+      api_key: "",
+    });
+    setInitialized(true);
+  }, [config, initialized]);
 
   useEffect(() => {
-    api
-      .get<{ config: LlmSettings }>("/api/settings/llm")
-      .then((data) => {
-        setConfig(data.config);
-        setForm({
-          provider: data.config.provider,
-          base_url: data.config.base_url,
-          model: data.config.model,
-          copilot_model: data.config.copilot_model,
-          think_model: data.config.think_model,
-          api_key: "",
-        });
-      })
-      .catch((err: Error) => toast.error(err.message));
-  }, []);
+    if (settingsQuery.isError) toast.error(errorMessage(settingsQuery.error, "模型配置加载失败"));
+  }, [settingsQuery.isError, settingsQuery.error]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSaving(true);
     setSaved(false);
     try {
       const body: Record<string, string | boolean> = {
@@ -82,16 +74,12 @@ export function LlmSettingsPage() {
       if (form.api_key.trim()) {
         body.api_key = form.api_key.trim();
       }
-      await api.put("/api/settings/llm", body);
-      const data = await api.get<{ config: LlmSettings }>("/api/settings/llm");
-      setConfig(data.config);
+      await saveSettings.mutateAsync(body);
       setForm((f) => ({ ...f, api_key: "" }));
       setSaved(true);
       toast.success("模型配置已保存");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "保存失败");
-    } finally {
-      setSaving(false);
+      toast.error(errorMessage(err, "保存失败"));
     }
   }
 

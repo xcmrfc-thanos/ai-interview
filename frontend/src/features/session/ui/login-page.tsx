@@ -4,26 +4,25 @@ import { AuthLayout } from "./auth-layout";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { api, ApiError } from "@/shared/api";
+import { errorMessage } from "@/shared/api";
+import { useLogin } from "../api/session";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const login = useLogin();
+  const submitting = login.isPending;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    setSubmitting(true);
     try {
-      await api.post("/api/login", { email, password });
+      await login.mutateAsync({ email, password });
       navigate("/applicant/workspace");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "登录失败，请稍后重试");
-    } finally {
-      setSubmitting(false);
+      setError(errorMessage(err, "登录失败，请稍后重试"));
     }
   }
 

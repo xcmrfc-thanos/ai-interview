@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
   Mic,
@@ -17,8 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { CardSkeleton, Skeleton } from "@/shared/ui/skeleton";
 import { StatCard } from "@/shared/ui/stat-card";
-import { api } from "@/shared/api";
-import { techTagsOf, type Plan } from "@/features/plans";
+import { techTagsOf, usePlans, type Plan } from "@/features/plans";
 
 // 工作台：欢迎条 + 数据概览 + 行动入口 + 进行中计划（准备 → 实战 → 复盘 → 优化 闭环起点）
 
@@ -44,16 +42,10 @@ function greeting(): string {
 }
 
 export function WorkspacePage() {
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api
-      .get<{ plans: Plan[] }>("/api/interview-plans")
-      .then((data) => setPlans(data.plans.filter((p) => p.status !== "archived")))
-      .catch(() => setPlans([]))
-      .finally(() => setLoading(false));
-  }, []);
+  // 与计划列表页共用 ["plans"] 缓存；工作台只看未归档计划
+  const plansQuery = usePlans();
+  const plans = (plansQuery.data ?? []).filter((p) => p.status !== "archived");
+  const loading = plansQuery.isPending;
 
   const latest = plans[0];
   const countBy = (...states: string[]) =>

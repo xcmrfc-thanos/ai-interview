@@ -1,14 +1,11 @@
-import { type ReactNode, useEffect } from "react"
+import type { ReactNode } from "react"
 import { Navigate } from "react-router"
-import { useAuth } from "@/features/session"
+import { useSessionRole } from "@/features/session"
 
-/** 求职者路由守卫：首次进入时校验会话角色，未登录或非求职者跳转登录页。 */
+/** 求职者路由守卫：会话角色未知时不渲染，非求职者跳转登录页。 */
 export function RequireApplicant({ children }: { children: ReactNode }) {
-  const { role, checked, checkRole } = useAuth()
-  useEffect(() => {
-    if (!checked) void checkRole()
-  }, [checked, checkRole])
-  if (!checked) return null
+  const { data: role, isPending } = useSessionRole()
+  if (isPending) return null
   if (role !== "applicant") return <Navigate to="/login" replace />
   return children
 }

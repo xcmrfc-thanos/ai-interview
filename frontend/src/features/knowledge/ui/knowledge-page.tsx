@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { BookOpen, Plus, RefreshCw, Search, Upload } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
@@ -14,44 +14,31 @@ import {
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
-import { api } from "@/shared/api";
-
-type KnowledgeItem = {
-  item_id?: number;
-  id?: number;
-  title: string;
-  content?: string;
-  category?: string | null;
-  tech_tag?: string | null;
-  role_tag?: string | null;
-  difficulty?: string | null;
-  enabled?: boolean;
-};
+import { errorMessage } from "@/shared/api";
+import {
+  type KnowledgeItem,
+  useImportKnowledge,
+  useKnowledge,
+  useRebuildKnowledgeIndex,
+  useSaveKnowledge,
+} from "../api/knowledge";
 
 // 知识库：结构化关键词检索 + 新建/编辑 + 导入 + 重建索引（为空不阻塞主流程）
 export function KnowledgePage() {
-  const [items, setItems] = useState<KnowledgeItem[]>([]);
   const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(true);
+  // 提交搜索时才更新查询词：输入过程中不逐字请求
+  const [submittedQ, setSubmittedQ] = useState("");
+  const knowledgeQuery = useKnowledge(submittedQ);
+  const items = knowledgeQuery.data ?? [];
+  const loading = knowledgeQuery.isPending;
+  const saveKnowledge = useSaveKnowledge();
+  const importKnowledge = useImportKnowledge();
+  const rebuildIndex = useRebuildKnowledgeIndex();
   const [editing, setEditing] = useState<KnowledgeItem | null>(null);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [importResult, setImportResult] = useState("");
-
-  const load = useCallback((query = "") => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (query) params.set("q", query);
-    api
-      .get<{ items: KnowledgeItem[] }>(`/api/knowledge?${params}`)
-      .then((data) => setItems(data.items))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const error = saveError || (knowledgeQuery.isError ? errorMessage(knowledgeQuery.error, "知识库加载失败，请稍后重试") : "");
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,17 +49,13 @@ export function KnowledgePage() {
       category: String(form.get("category") || "").trim() || null,
       tech_tag: String(form.get("tech_tag") || "").trim() || null,
     };
+    setSaveError("");
     try {
-      if (editing && (editing.item_id ?? editing.id) != null) {
-        await api.patch(`/api/knowledge/${editing.item_id ?? editing.id}`, body);
-      } else {
-        await api.post("/api/knowledge", body);
-      }
+      await saveKnowledge.mutateAsync({ id: editing ? (editing.item_id ?? editing.id ?? null) : null, body });
       setEditing(null);
       setCreating(false);
-      load(q);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存失败");
+      setSaveError(errorMessage(err, "保存失败"));
     }
   }
 
@@ -80,17 +63,11 @@ export function KnowledgePage() {
     const input = e.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    const data = new FormData();
-    data.set("file", file);
     try {
-      const res = await api.upload<{ result: { created: number; updated: number; skipped: number; failed: number } }>(
-        "/api/knowledge/import",
-        data,
-      );
+      const res = await importKnowledge.mutateAsync(file);
       setImportResult(`导入完成：新增 ${res.result.created}，更新 ${res.result.updated}，跳过 ${res.result.skipped}，失败 ${res.result.failed}`);
-      load();
     } catch (err) {
-      setImportResult(err instanceof Error ? err.message : "导入失败");
+      setImportResult(errorMessage(err, "导入失败"));
     }
     input.value = "";
   }
@@ -118,10 +95,10 @@ export function KnowledgePage() {
               size="sm"
               onClick={async () => {
                 try {
-                  const res = await api.post<{ checked: number; message?: string }>("/api/knowledge/rebuild-index");
+                  const res = await rebuildIndex.mutateAsync();
                   setImportResult(`索引已重建（检查 ${res.checked} 条）`);
                 } catch (err) {
-                  setImportResult(err instanceof Error ? err.message : "重建失败");
+                  setImportResult(errorMessage(err, "重建失败"));
                 }
               }}
             >
@@ -140,7 +117,7 @@ export function KnowledgePage() {
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            load(q);
+            setSubmittedQ(q.trim());
           }}
         >
           <div className="relative max-w-md flex-1">

@@ -1,63 +1,34 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Upload, FileText } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
-import { api } from "@/shared/api";
-import { useBackoffPoll } from "@/shared/hooks/use-backoff-poll";
-
-type Resume = {
-  resume_id: number;
-  filename: string;
-  upload_date?: string;
-  file_url?: string;
-  status?: string;
-  analysis_status?: string;
-  analysis_error?: string;
-  keywords?: string[];
-};
+import { errorMessage } from "@/shared/api";
+import { useResumes, useUploadResume } from "../api/resumes";
 
 // 简历中心：上传 → 异步解析/分析状态轮询 → 列表
 export function ResumeManagePage() {
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState("");
-
-  const load = useCallback(() => {
-    api
-      .get<{ resumes: Resume[] }>("/api/resumes")
-      .then((data) => setResumes(data.resumes))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // 有待完成解析时退避轮询（解析为后台任务）
-  const pending = resumes.some((r) => r.analysis_status === "pending" || r.analysis_status === "running");
-  useBackoffPoll(pending, load, { initialMs: 2500 });
+  // 有解析中的简历时 useResumes 自动退避轮询（解析为后台任务）
+  const resumesQuery = useResumes();
+  const resumes = resumesQuery.data ?? [];
+  const loading = resumesQuery.isPending;
+  const uploadResume = useUploadResume();
+  const uploading = uploadResume.isPending;
+  const [uploadError, setUploadError] = useState("");
+  const error = uploadError || (resumesQuery.isError ? errorMessage(resumesQuery.error, "简历列表加载失败，请稍后重试") : "");
 
   async function handleUpload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const file = form.get("file");
+    // await 之后 React 会把 e.currentTarget 置空，必须先取出表单元素
+    const formElement = e.currentTarget;
+    const file = new FormData(formElement).get("file");
     if (!(file instanceof File) || !file.size) return;
-    const data = new FormData();
-    data.set("file", file);
-    data.set("storage_name", file.name);
-    setUploading(true);
-    setError("");
+    setUploadError("");
     try {
-      await api.upload("/api/resumes", data);
-      load();
-      e.currentTarget.reset();
+      await uploadResume.mutateAsync(file);
+      formElement.reset();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "上传失败");
-    } finally {
-      setUploading(false);
+      setUploadError(errorMessage(err, "上传失败"));
     }
   }
 

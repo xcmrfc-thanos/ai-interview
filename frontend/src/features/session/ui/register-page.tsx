@@ -4,7 +4,8 @@ import { AuthLayout } from "./auth-layout";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { api, ApiError } from "@/shared/api";
+import { errorMessage } from "@/shared/api";
+import { useRegister } from "../api/session";
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -15,7 +16,8 @@ export function RegisterPage() {
     full_name: "",
   });
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const register = useRegister();
+  const submitting = register.isPending;
 
   function update(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -29,14 +31,11 @@ export function RegisterPage() {
       setError("两次输入的密码不一致");
       return;
     }
-    setSubmitting(true);
     try {
-      await api.post("/api/register", { ...form, role: "applicant" });
+      await register.mutateAsync(form);
       navigate("/login");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "注册失败，请稍后重试");
-    } finally {
-      setSubmitting(false);
+      setError(errorMessage(err, "注册失败，请稍后重试"));
     }
   }
 
