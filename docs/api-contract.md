@@ -181,13 +181,13 @@
 
 | # | 差异 | 现状 | 收敛动作 | 状态 |
 |---|---|---|---|---|
-| D1 | 传输层 | Python 原为 Socket.IO；契约=裸 WS | 新增 `utils/copilot_ws.py` 裸 WS `/ws/copilot`（flask-sock），复用同一服务栈；Socket.IO 保留 legacy | 已完成(P4) |
+| D1 | 传输层 | Python 原为 Socket.IO；契约=裸 WS | 新增 `utils/copilot_ws.py` 裸 WS `/ws/copilot`（flask-sock），复用同一服务栈；Socket.IO legacy 通道已于 2026-11-27 移除（无客户端） | 已完成 |
 | D2 | REST 前缀 | Java 原 API 多数无 `/api` 前缀 | `RouteSupport.route()` 注册即带 `/api` 别名；登录/注册支持 JSON body（Content-Type 嗅探，旧 form 流式保留） | 已完成(P4) |
 | D3 | 来源命名 | Java 事件原用 `display` | 出站事件统一 `system`（`externalSource`）；v2 帧源码 2 不变，入站 display/system/local/remote 均收 | 已完成(P4) |
 | D4 | WS 错误字段 | Java 原 `error.text` | 出站同时带 `message` + `text`（过渡期） | 已完成(P4) |
 | D5 | 缺失事件 | Python 原 Socket.IO 版无 `answer_queued`/`generation_id`/`ending`/`reconnected`/`ready`/`audio_protocol` | 裸 WS 通道已全部实现 | 已完成(P4) |
 | D6 | REST 补齐 | Java 缺准备包 PATCH/regenerate、knowledge import/rebuild-index、resume-optimize 单条 confirm、/api/health、/api/resumes 别名、logout JSON | 已全部补齐；另 register/login JSON body、/api/check_role 已就绪 | 已完成(P4) |
 | D7 | 认证载体 | Java `ai_session` 内存 session；Flask 签名 cookie session | 属实现细节，行为对齐契约即可；不强制统一存储 | 长期共存 |
-| D8 | 遗留接口 | Python 企业端(job/application/company/score-weight/avatar chat 等)与老 Socket.IO 面试 | 不入契约、前端不调用；P5 清理时评估归档 | 待办(P5) |
+| D8 | 遗留接口 | Python 企业端(job/application/company/score-weight/avatar chat 等)与老 Socket.IO 面试 | 不入契约、前端不调用；企业路由/模板 P5 已归档，残留统计接口与老 Socket.IO 通道 2026-11-27 移除；企业模型与表按 spec 保留（见 `docs/archive/legacy-company/README.md`） | 已完成 |
 | D9 | SPA 托管开关 | Java=classpath 存在 `static/app` 即启用（`pnpm build:server` 产出）；Python=`SPA_ENABLED=1` 环境变量启用 | 默认关闭时两后端保持旧页面行为（测试兼容），P5 删除旧页面后默认启用 | P5 收敛 |
 | D10 | 区块重生成语义 | 契约原文 `{field, preparation}`；实现为整包异步重生成 | 契约已修订为 `{field, status:"generating", next_action}`；新包落库前旧包可用 | 已对齐 |

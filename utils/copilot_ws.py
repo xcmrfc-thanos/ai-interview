@@ -1,8 +1,8 @@
 """裸 WebSocket Copilot 通道（契约 docs/api-contract.md §6，供 React 前端使用）。
 
-与 utils/copilot_socketio.py 共享同一服务栈（CopilotStream/AnswerService/UtteranceService/
-ContextService），仅传输层不同：JSON 文本控制帧 + 二进制 v1/v2 音频帧。
-Socket.IO 通道保留为 legacy；两端事件 schema 对齐契约。
+服务栈：CopilotStream/AnswerService/UtteranceService/ContextService；
+传输：JSON 文本控制帧 + 二进制 v1/v2 音频帧，事件 schema 对齐契约。
+（原 Socket.IO legacy 通道已移除，实时链路只有这一条。）
 """
 
 import json

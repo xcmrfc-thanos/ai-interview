@@ -43,3 +43,16 @@ def import_workspace_models():
         Resume,
         VoiceProfile,
     )
+
+
+def import_legacy_models():
+    """注册企业端（ATS）遗留模型：接口已归档，但模型与表按 spec 保留（docs/archive/legacy-company/）。"""
+    from .AIInterview import AIInterview
+    from .Application import Application
+    from .Company import Company
+    from .InterviewScores import InterviewScores
+    from .Job import Job
+    from .Report import Report
+    from .ResumeScores import ResumeScores
+
+    return (Company, Job, Application, AIInterview, InterviewScores, ResumeScores, Report)

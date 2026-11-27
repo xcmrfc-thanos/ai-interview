@@ -1,6 +1,5 @@
 openai~=1.60.1
 flask~=3.1.0
-Flask-SocketIO==5.6.1
 flask-sock~=0.7.0
 cryptography~=44.0.0
 defusedxml~=0.7.1

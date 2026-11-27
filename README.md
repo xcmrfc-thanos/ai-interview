@@ -81,7 +81,6 @@
 | `services/interview-server/` | Java 主程（`start.ps1` 一键构建启动，`mvn test` 全量测试） |
 | `services/mica-voice-gateway/` | ASR 网关（`start-gateway.ps1`，18080） |
 | `services/sherpa_asr_client.py` | 进程内 sherpa-onnx 流式 ASR 客户端（builtin 后端） |
-| `static/` | 旧工作台 legacy 资产（java 端继续托管） |
 | `docs/` | 接口契约、页面清单、UI 优化计划、专项设计文档 |
 | `tests/` | pytest 契约/路由/服务/工具四层测试 |
 | `instance/` | 本地 SQLite 运行库（不入库） |

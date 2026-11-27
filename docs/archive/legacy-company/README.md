@@ -35,3 +35,20 @@ git show <删除提交>^:routes/route_Job.py                      # 取回归档
 `models/` 中的 Company/Job/Application/AIInterview/InterviewScores/ResumeScores 模型
 **未归档**：求职者投递流（resume_submit）仍读写 Application，历史数据仍可查询。
 如需复活企业端：恢复上述文件、重新注册蓝图，并先完成讯飞密钥轮换。
+
+## 第二批移除（2026-11-27，结构清理）
+
+调用方核查：web/、Java、FastAPI、测试中均为 0 后移除，同样可从 git 历史取回
+（`git log --oneline --diff-filter=D -- <原路径>`）。
+
+- `routes/route_login.py` 中 6 个企业统计接口：`/api/latest-scores`、`/api/score_trend`、
+  `/api/achart-data`、`/api/job-count-data`、`/api/pending_numble`、`/api/job_count`
+  （company 角色登录的 403 拒绝分支是契约行为，**保留**）
+- Socket.IO legacy 通道：`utils/copilot_socketio.py`、`utils/socketio_service.py`、
+  依赖 `Flask-SocketIO` 及其测试；实时链路只保留裸 WS `/ws/copilot`
+- 根目录 `static/`（旧工作台 JS/CSS、.glb 数字人模型、音频，无任何页面加载）
+- `ai_interview_v2.sql`（旧 MySQL 导出）、空模块 `config.py`、`mica-voice-gateway/cp.txt`、
+  针对已删 Jinja 页面的 `tests/e2e/` 视觉审计及截图
+
+企业端模型改由 `models.import_legacy_models()` 显式注册，表集合与移除前一致（22 张），
+不再依赖路由模块 import 的副作用。

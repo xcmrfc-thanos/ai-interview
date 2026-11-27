@@ -6,18 +6,17 @@ from flask_cors import cross_origin
 from flask import Flask, request, redirect, url_for, session, jsonify, send_from_directory, send_file
 from flask_sqlalchemy import SQLAlchemy
 
-from models import db, User, Applicant, Resume, import_workspace_models
-from config import *
+from models import db, User, Applicant, Resume, import_legacy_models, import_workspace_models
 import traceback
 
 from routes import register_blueprints
-from utils.socketio_service import initialize_socketio
 from utils.llm_config import load_project_env
 from utils.auth_security import applicant_required
 import json
 
 load_project_env()
-app = Flask(__name__)
+# 无 static/ 目录：页面与静态资源统一由 web/dist 提供
+app = Flask(__name__, static_folder=None)
 # 未配置 APP_SECRET_KEY 时使用随机密钥，避免可预测的会话签名导致伪造登录。
 # 本地开发仍可运行（进程重启后会话失效）；生产环境必须在 .env 中配置固定密钥。
 import sys as _sys
@@ -78,6 +77,7 @@ db.init_app(app)  # 确保db实例绑定到app
 
 with app.app_context():
     import_workspace_models()
+    import_legacy_models()
     db.create_all()  # 创建所有表
 
 def allowed_file(filename):
@@ -264,7 +264,6 @@ def check_role():
     })
 
 register_blueprints(app)
-socketio = initialize_socketio(app)
 
 # 裸 WebSocket Copilot 通道（契约 docs/api-contract.md §6，React 前端使用）
 from utils.copilot_ws import register_copilot_ws
@@ -307,7 +306,7 @@ class _SpaFallbackMiddleware:
                         return wrap_file(environ, open(target, "rb"))
                 start_response("404 NOT FOUND", [("Content-Type", "text/plain")])
                 return [b"not found"]
-            if (path == "/" or path.startswith(_SPA_PREFIXES)) and not path.startswith(("/api", "/ws", "/uploads", "/static")):
+            if (path == "/" or path.startswith(_SPA_PREFIXES)) and not path.startswith(("/api", "/ws", "/uploads")):
                 from werkzeug.wsgi import wrap_file
 
                 headers = [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-cache")]
@@ -326,4 +325,5 @@ if __name__ == '__main__':
     # 统一入口端口：SERVER_PORT 控制（.env 默认 18081，与前端代理/文档一致）
     _port = int(os.getenv("SERVER_PORT", "18081"))
     _host = os.getenv("SERVER_HOST", "127.0.0.1")
-    socketio.run(app, host=_host, port=_port, debug=False, allow_unsafe_werkzeug=True)
+    # 实时通道为 flask-sock 裸 WS（/ws/copilot），threaded 让每个 WS 连接独占线程
+    app.run(host=_host, port=_port, debug=False, threaded=True)

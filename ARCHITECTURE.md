@@ -24,7 +24,6 @@
 │  │   ├─ mica_voice_client.py  WS 网关客户端（回退路径）           │
 │  │   └─ answer/review/mock/knowledge/resume_* 等业务服务         │
 │  ├─ models/*        SQLAlchemy 领域模型（兼容旧企业 ATS 模型）    │
-│  ├─ utils/copilot_socketio.py  Socket.IO 桥（legacy，老前端）    │
 │  └─ utils/copilot_ws.py        裸 WS 桥（契约 §6，React 前端）   │
 │                                                                 │
 │  ASR 后端开关 ASR_BACKEND（sherpa_asr_client.create_asr_client）│
@@ -66,7 +65,7 @@
 
 | 入口 | 技术 | 端口 | 定位 |
 |---|---|---|---|
-| **A. Flask 主应用** | Python 3.12 + Flask + SQLAlchemy + Socket.IO | 18081（SERVER_PORT 可调） | 个人求职者产品主体；进程内 ASR 就绪时**单进程即可完整运行** |
+| **A. Flask 主应用** | Python 3.12 + Flask + SQLAlchemy + flask-sock（裸 WS） | 18081（SERVER_PORT 可调） | 个人求职者产品主体；进程内 ASR 就绪时**单进程即可完整运行** |
 | **B. interview-server** | Java 8 + Feat + mica-voice-core + MyBatis/SQLite + web/ React SPA | 18081 | 独立单进程 Java 版（含登录、工作台、LLM 流式回答）；亦可仅作 Flask 的 WS ASR 网关 |
 | **C. mica-voice-gateway** | Java 8 + Spring Boot 2.7 + mica-voice-spring-boot-starter | 18080 | 旧网关，仅 WS ASR；已被 B 取代，保留作纯解码网关（A/B 的 gateway 模式可指向它） |
 
@@ -164,7 +163,7 @@ pause / finish / close`），`MicaVoiceProvider` 与上层零改动。
 
 ```text
 麦克风/系统音频 → 浏览器 AudioWorklet（PCM16/16k/mono）
-  → 裸 WS /ws/copilot → copilot_ws（会话校验/序列号去重，legacy：Socket.IO copilot_socketio）
+  → 裸 WS /ws/copilot → copilot_ws（会话校验/序列号去重）
   → MicaVoiceProvider.send_audio → SherpaOnnxAsrClient（队列）
   → 泵线程 → sherpa-onnx 解码（全局锁）→ 尾静音端点 → final
   → utterance 边界判定 → answer_service → LLM 流式回答
@@ -203,7 +202,6 @@ services/                     Python 业务服务（含 ASR 双客户端）
 services/interview-server/    入口 B（Java 单进程版）
 services/mica-voice-gateway/  入口 C（旧 WS 网关，已被 B 取代）
 utils/copilot_ws.py           裸 WS Copilot 桥（契约 §6）
-utils/copilot_socketio.py     Socket.IO 桥（legacy，老前端）
 models/                       SQLAlchemy 领域模型
 third_party/mica-voice/models/  ASR 模型文件（所有入口共享，不入库）
 data/knowledge/               知识库种子
