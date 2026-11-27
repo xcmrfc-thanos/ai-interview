@@ -218,6 +218,8 @@ public final class GatewayAsrProvider implements AsrProvider {
                 current.close();
             }
             client = null;
+            // 每会话一个发送线程：不关闭会随会话数常驻累积
+            sender.shutdown();
         }
     }
 

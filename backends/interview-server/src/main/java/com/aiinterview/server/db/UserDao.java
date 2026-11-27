@@ -62,9 +62,10 @@ public final class UserDao {
         UserMapper.ApplicantRow row = new UserMapper.ApplicantRow();
         row.userId = userId;
         row.fullName = fullName;
-        row.gender = gender;
-        row.birthdate = (birthdate == null || birthdate.isEmpty()) ? null : birthdate;
-        row.educationLevel = educationLevel;
+        // gender / education_level 在 Flask 模型里是 Enum 列：未填必须写 NULL，空串会让 Flask 加载该行时抛 LookupError
+        row.gender = blankToNull(gender);
+        row.birthdate = blankToNull(birthdate);
+        row.educationLevel = blankToNull(educationLevel);
         row.workYears = workYears;
         row.expectedPosition = expectedPosition;
         row.expectedSalary = expectedSalary;
@@ -72,6 +73,11 @@ public final class UserDao {
             session.getMapper(UserMapper.class).createApplicant(row);
             return row.applicantId;
         }
+    }
+
+    /** 空白字符串 → null（可选的枚举 / 日期列不写空串）。 */
+    static String blankToNull(String value) {
+        return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 
     public static long countUsers() {

@@ -64,4 +64,27 @@ public final class BoundedExecutor {
     public int queueDepth() {
         return executor.getQueue().size();
     }
+
+    /**
+     * 有序关闭：已入队任务照常执行完，之后不再接受新任务，工作线程随即退出。
+     * 每会话一个的执行器必须在会话关闭时调用，否则核心线程常驻、随会话数无限累积。
+     */
+    public void shutdown() {
+        executor.shutdown();
+    }
+
+    /** 关闭后等待正在执行的任务结束；被中断时恢复中断标记并返回 false。 */
+    public boolean awaitTermination(long timeout, TimeUnit unit) {
+        try {
+            return executor.awaitTermination(timeout, unit);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** 是否已关闭（关闭后提交会被拒绝）。 */
+    public boolean isShutdown() {
+        return executor.isShutdown();
+    }
 }

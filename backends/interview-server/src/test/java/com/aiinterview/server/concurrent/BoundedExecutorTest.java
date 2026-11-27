@@ -38,4 +38,17 @@ class BoundedExecutorTest {
         assertTrue(executor.tryExecute(counter::incrementAndGet));
         assertEquals(0, executor.rejectedCount());
     }
+
+    @Test
+    void shutdownRunsQueuedTasksThenRejectsNewOnes() {
+        BoundedExecutor executor = new BoundedExecutor(1, 4, "test-worker");
+        AtomicInteger counter = new AtomicInteger();
+        assertTrue(executor.tryExecute(counter::incrementAndGet));
+        assertTrue(executor.tryExecute(counter::incrementAndGet));
+        executor.shutdown();
+        assertTrue(executor.awaitTermination(3, TimeUnit.SECONDS));
+        assertEquals(2, counter.get());
+        assertTrue(executor.isShutdown());
+        assertFalse(executor.tryExecute(counter::incrementAndGet));
+    }
 }

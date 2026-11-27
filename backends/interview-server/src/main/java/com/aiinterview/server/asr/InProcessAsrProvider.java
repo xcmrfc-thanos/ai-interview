@@ -32,7 +32,7 @@ public final class InProcessAsrProvider implements AsrProvider {
         private final OnlineAsrService asrService;
         private final Consumer<AsrResult> listener;
         private final BoundedExecutor worker;
-        private OnlineStream stream;
+        private volatile OnlineStream stream;
         private String lastTranscriptText = "";
         private String lastTranscriptType = "";
         private volatile boolean closed;
@@ -89,12 +89,31 @@ public final class InProcessAsrProvider implements AsrProvider {
             lastTranscriptType = type;
         }
 
+        /**
+         * 关闭会话：原生 stream 的释放排到 worker 队尾，保证与正在执行的 decode 串行（避免释放后仍被
+         * 解码线程访问导致原生崩溃），随后关闭 worker 让线程退出。队列满时仍要释放，退回到调用线程。
+         */
         @Override
         public void close() {
+            if (closed) {
+                return;
+            }
             closed = true;
-            if (stream != null) {
-                stream.release();
-                stream = null;
+            if (worker.tryExecute(this::releaseStream)) {
+                worker.shutdown();
+                return;
+            }
+            // 队列已满：排队中的解码见 closed 后直接跳过，等正在执行的那一帧结束后再在本线程释放
+            worker.shutdown();
+            worker.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS);
+            releaseStream();
+        }
+
+        private void releaseStream() {
+            OnlineStream current = stream;
+            stream = null;
+            if (current != null) {
+                current.release();
             }
         }
     }

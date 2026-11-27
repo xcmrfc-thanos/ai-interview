@@ -92,7 +92,7 @@ public final class SpaSupport {
         }
         response.setHeader("Content-Type", "text/html; charset=utf-8");
         response.setHeader("Cache-Control", "no-cache");
-        response.write(new String(Files.readAllBytes(dist.resolve("index.html")), java.nio.charset.StandardCharsets.UTF_8));
+        response.write(Files.readAllBytes(dist.resolve("index.html")));
     }
 
     /** 服务 /assets/* 前端构建资源；返回 false 表示未处理（调用方继续静态兜底）。 */
@@ -117,7 +117,9 @@ public final class SpaSupport {
         String ext = dot < 0 ? "" : name.substring(dot).toLowerCase();
         response.setHeader("Content-Type", CONTENT_TYPES.getOrDefault(ext, "application/octet-stream"));
         response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-        response.write(new String(Files.readAllBytes(target), java.nio.charset.StandardCharsets.ISO_8859_1));
+        // 原样写出字节：经 String 转一道（ISO-8859-1 解码 → write(String) 按 UTF-8 编码）会把每个非 ASCII 字节编码两次，
+        // JS 里的中文文案变乱码、字体 / 图片损坏
+        response.write(Files.readAllBytes(target));
         return true;
     }
 }
