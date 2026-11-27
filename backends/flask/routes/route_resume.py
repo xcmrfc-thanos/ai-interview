@@ -123,13 +123,11 @@ def _resume_for_user(resume_id, user_id):
 @resume_bp.route('/upload_resume', methods=['POST'])
 def upload_resume():
     if 'file' not in request.files:
-        print("No file part in the request")  # 调试信息
         return jsonify({'success': False, 'message': '没有文件部分'})
 
     file = request.files['file']
 
     if file.filename == '':
-        print("No file selected")  # 调试信息
         return jsonify({'success': False, 'message': '没有选择文件'})
 
     if file:
@@ -139,28 +137,26 @@ def upload_resume():
         file_extension = os.path.splitext(file.filename)[1].lower()
         # 获取用户提供的文件名（不包括扩展名）
         user_filename = request.form.get('storage_name')
-        print(user_filename)
         if not user_filename:
-            print("No filename provided")  # 调试信息
-            return jsonify({'success': False, 'message': '没有提供文件名'})
+            return jsonify({'success': False, 'message': '没有提供文件名'}), 400
         # 生成安全的文件名
         safe_filename = safe_upload_name(user_filename + file_extension)
         if not safe_filename:
             return jsonify({'success': False, 'message': '仅支持 PDF 或 DOCX 文件'}), 400
-        print(f"Safe filename: {safe_filename}")
+        applicant = Applicant.query.filter_by(user_id=user_id).first()
+        if not applicant:
+            return jsonify({'success': False, 'message': '申请人资料不存在'}), 404
 
-        file_path = os.path.join(current_app.config['UPLOAD_DIR'], safe_filename)
-        print(file_path)
-        # 保存文件到指定目录
+        # 磁盘文件名 = 申请人 id + 随机串 + 用户填的名字：所有用户共用上传目录，
+        # 只用用户填的名字会让别人上传同名文件直接覆盖你的简历
+        import secrets as _secrets
+        stored_name = f"{applicant.applicant_id}-{_secrets.token_hex(4)}-{safe_filename}"
+        file_path = os.path.join(current_app.config['UPLOAD_DIR'], stored_name)
         file.save(file_path)
 
         # 检查文件是否存在
         if not os.path.exists(file_path):
-            print(f"File not found: {file_path}")  # 调试信息
-            return jsonify({'success': False, 'message': '文件保存失败'})
-
-        # 打印文件路径以验证
-        print(f"File saved to: {file_path}, Size: {os.path.getsize(file_path)} bytes")  # 调试信息
+            return jsonify({'success': False, 'message': '文件保存失败'}), 500
 
         extraction = extract_resume_document(file_path)
         converted = convert_resume_files(file_path)
@@ -176,9 +172,6 @@ def upload_resume():
             "converted_error": converted["error"],
         }
         extraction["format_hint"] = file_extension.lstrip(".")
-        applicant = Applicant.query.filter_by(user_id=user_id).first()
-        if not applicant:
-            return jsonify({'success': False, 'message': '申请人资料不存在'}), 404
         new_resume = Resume(
             applicant_id=applicant.applicant_id,
             file_url=file_path,
@@ -294,7 +287,6 @@ def analyze_resume():
 
     model = request.form.get('model')
 
-    print(resume_id, job_id, model)
     if not resume_id or not job_id or not model:
         return jsonify({'success': False, 'message': '缺少必要的参数'}), 400
 
@@ -322,10 +314,6 @@ def analyze_resume():
         }
         job_info_json = job_details
         resume_json = resume.parsed_data
-        print()
-        print(job_info_json)
-        print()
-        print(resume_json)
 
         # 构建提示词
         prompt = f"""
@@ -444,7 +432,6 @@ def analyze_resume():
         )
 
         content = completion.choices[0].message.content
-        print("AI生成的内容:", content)  # 打印生成的内容以便调试
 
         # 提取有效的JSON部分
         try:

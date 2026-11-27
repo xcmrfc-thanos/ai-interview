@@ -167,10 +167,11 @@ public final class ProfileRoutes {
         }
         String storageName = "user_" + session.userId + "_" + UUID.randomUUID().toString().replace("-", "") + suffix;
         File target = new File(voiceDir(), storageName);
+        boolean withinLimit;
         try (InputStream in = audioPart.getInputStream()) {
-            Files.copy(in, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            withinLimit = ResumeRoutes.copyWithLimit(in, target, MAX_VOICE_BYTES);
         }
-        if (!target.isFile() || target.length() == 0 || target.length() > MAX_VOICE_BYTES) {
+        if (!withinLimit || !target.isFile() || target.length() == 0) {
             target.delete();
             RouteSupport.json(response, 400, "{\"success\":false,\"message\":\"语音文件需大于 0 且不超过 10MB\"}");
             return;

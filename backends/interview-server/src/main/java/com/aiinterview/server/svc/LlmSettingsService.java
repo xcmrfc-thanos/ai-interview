@@ -15,6 +15,10 @@ public final class LlmSettingsService {
     }
 
     /** GET 响应 config 载荷：掩码回显，明文/密文不出现。 */
+    /** base_url 校验（SSRF 防护）；测试可替换以免依赖真实 DNS。 */
+    static java.util.function.Function<String, String> baseUrlValidator =
+        value -> com.aiinterview.server.SecurityPolicy.validateBaseUrl(value, System.getenv());
+
     public static JSONObject getConfig() {
         return getConfig(FernetBox.fromEnv(), System.getenv());
     }
@@ -88,10 +92,11 @@ public final class LlmSettingsService {
                 continue;
             }
             String value = nz(payload.get(field)).trim();
-            if ("base_url".equals(field) && !value.isEmpty()
-                && !value.toLowerCase().startsWith("http://")
-                && !value.toLowerCase().startsWith("https://")) {
-                throw new IllegalArgumentException("Base URL 必须以 http(s):// 开头");
+            if ("base_url".equals(field)) {
+                String problem = baseUrlValidator.apply(value);
+                if (problem != null) {
+                    throw new IllegalArgumentException(problem);
+                }
             }
             if ("provider".equals(field)) {
                 value = value.toLowerCase();

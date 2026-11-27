@@ -13,6 +13,8 @@ import java.util.Map;
 /** 知识库路由（对应 routes/route_knowledge.py 的 API 部分）。 */
 public final class KnowledgeRoutes {
 
+    private static final long MAX_IMPORT_BYTES = 5L * 1024 * 1024;
+
     private KnowledgeRoutes() {
     }
 
@@ -107,6 +109,10 @@ public final class KnowledgeRoutes {
         }
         if (filePart == null || filePart.getSubmittedFileName() == null) {
             RouteSupport.error(response, 400, "没有文件部分");
+            return;
+        }
+        if (filePart.getSize() > MAX_IMPORT_BYTES) {
+            RouteSupport.error(response, 413, "导入文件不能超过 5MB");
             return;
         }
         String text = cn.hutool.core.io.IoUtil.readUtf8(filePart.getInputStream());

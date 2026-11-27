@@ -24,6 +24,12 @@ app = Flask(__name__, static_folder=None, instance_path=str(PROJECT_ROOT / "inst
 import sys as _sys
 
 _secret_key = os.getenv("APP_SECRET_KEY")
+from utils.security_policy import secret_key_problem
+
+_secret_problem = secret_key_problem(_secret_key)
+if _secret_problem:
+    # 占位 / 过短的密钥等于公开：任何人都能伪造会话 Cookie、解密库里的 API Key
+    raise SystemExit(f"拒绝启动：{_secret_problem}。请在 .env 中设置足够长的随机值（如 python -c \"import secrets; print(secrets.token_hex(32))\"）")
 if not _secret_key:
     import secrets
 
@@ -34,6 +40,12 @@ if not _secret_key:
         file=_sys.stderr,
     )
 app.secret_key = _secret_key
+# 会话 Cookie：HttpOnly + SameSite=Lax（阻断跨站请求携带会话）；HTTPS 部署设 COOKIE_SECURE=1
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes"},
+)
 
 # 允许的文件扩展名
 ALLOWED_EXTENSIONS = {'docx', 'doc', 'txt', 'pdf'}

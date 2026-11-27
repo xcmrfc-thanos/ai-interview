@@ -1,36 +1,22 @@
-$cp = @(
-  "E:\Projects\SVN\self_d\ai-interview\services\mica-voice-gateway\target\classes",
-  "D:\apache-maven-rsp\net\dreamlu\mica-voice-spring-boot-starter\1.0.1\mica-voice-spring-boot-starter-1.0.1.jar",
-  "D:\apache-maven-rsp\net\dreamlu\mica-voice-core\1.0.1\mica-voice-core-1.0.1.jar",
-  "D:\apache-maven-rsp\net\dreamlu\mica-sherpa-onnx\1.13.6\mica-sherpa-onnx-1.13.6.jar",
-  "D:\apache-maven-rsp\org\slf4j\slf4j-api\1.7.36\slf4j-api-1.7.36.jar",
-  "D:\apache-maven-rsp\org\springframework\boot\spring-boot-autoconfigure\2.7.18\spring-boot-autoconfigure-2.7.18.jar",
-  "D:\apache-maven-rsp\org\springframework\boot\spring-boot\2.7.18\spring-boot-2.7.18.jar",
-  "D:\apache-maven-rsp\com\fasterxml\jackson\core\jackson-databind\2.13.5\jackson-databind-2.13.5.jar",
-  "D:\apache-maven-rsp\com\fasterxml\jackson\core\jackson-annotations\2.13.5\jackson-annotations-2.13.5.jar",
-  "D:\apache-maven-rsp\com\fasterxml\jackson\core\jackson-core\2.13.5\jackson-core-2.13.5.jar",
-  "D:\apache-maven-rsp\com\fasterxml\jackson\datatype\jackson-datatype-jdk8\2.13.5\jackson-datatype-jdk8-2.13.5.jar",
-  "D:\apache-maven-rsp\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.13.5\jackson-datatype-jsr310-2.13.5.jar",
-  "D:\apache-maven-rsp\com\fasterxml\jackson\module\jackson-module-parameter-names\2.13.5\jackson-module-parameter-names-2.13.5.jar",
-  "D:\apache-maven-rsp\org\apache\tomcat\embed\tomcat-embed-core\9.0.83\tomcat-embed-core-9.0.83.jar",
-  "D:\apache-maven-rsp\org\apache\tomcat\embed\tomcat-embed-el\9.0.83\tomcat-embed-el-9.0.83.jar",
-  "D:\apache-maven-rsp\org\apache\tomcat\embed\tomcat-embed-websocket\9.0.83\tomcat-embed-websocket-9.0.83.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-web\5.3.31\spring-web-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-webmvc\5.3.31\spring-webmvc-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-aop\5.3.31\spring-aop-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-expression\5.3.31\spring-expression-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-messaging\5.3.31\spring-messaging-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-beans\5.3.31\spring-beans-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-websocket\5.3.31\spring-websocket-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-context\5.3.31\spring-context-5.3.31.jar",
-  "D:\apache-maven-rsp\ch\qos\logback\logback-classic\1.2.12\logback-classic-1.2.12.jar",
-  "D:\apache-maven-rsp\ch\qos\logback\logback-core\1.2.12\logback-core-1.2.12.jar",
-  "D:\apache-maven-rsp\org\apache\logging\log4j\log4j-to-slf4j\2.17.2\log4j-to-slf4j-2.17.2.jar",
-  "D:\apache-maven-rsp\org\apache\logging\log4j\log4j-api\2.17.2\log4j-api-2.17.2.jar",
-  "D:\apache-maven-rsp\org\slf4j\jul-to-slf4j\1.7.36\jul-to-slf4j-1.7.36.jar",
-  "D:\apache-maven-rsp\jakarta\annotation\jakarta.annotation-api\1.3.5\jakarta.annotation-api-1.3.5.jar",
-  "D:\apache-maven-rsp\org\yaml\snakeyaml\1.30\snakeyaml-1.30.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-core\5.3.31\spring-core-5.3.31.jar",
-  "D:\apache-maven-rsp\org\springframework\spring-jcl\5.3.31\spring-jcl-5.3.31.jar"
-)
-& "D:\Users\environments\Java\jre\bin\java.exe" -Xverify:none -XX:TieredStopAtLevel=1 -cp ($cp -join ";") com.aiinterview.gateway.MicaVoiceGatewayApplication
+$ErrorActionPreference = "Stop"
+# mica-voice-gateway 启动脚本：mvn 打包后用可执行 jar 启动（端口 18080，仅供后端内部调用）
+$root = $PSScriptRoot
+$projectRoot = Split-Path (Split-Path $root -Parent) -Parent
+
+$env:MICA_VOICE_MODELS_DIR = if ($env:MICA_VOICE_MODELS_DIR) { $env:MICA_VOICE_MODELS_DIR } else { (Join-Path $projectRoot "third_party/mica-voice/models").Replace("\", "/") }
+# 从项目根 .env 读取 ASR_GATEWAY_TOKEN（与 interview-server / Flask 共用同一令牌）
+$envFile = Join-Path $projectRoot ".env"
+if ((Test-Path $envFile) -and -not $env:ASR_GATEWAY_TOKEN) {
+    Get-Content $envFile -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^\s*ASR_GATEWAY_TOKEN=(.*)$') { $env:ASR_GATEWAY_TOKEN = $matches[1].Trim().Trim('"').Trim("'") }
+    }
+}
+
+Push-Location $root
+try {
+    mvn -q -DskipTests package
+    $jar = Get-ChildItem "$root\target\mica-voice-gateway-*.jar" | Where-Object { $_.Name -notlike "*original*" } | Select-Object -First 1
+    & java "-Dfile.encoding=UTF-8" -jar $jar.FullName
+} finally {
+    Pop-Location
+}

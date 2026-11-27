@@ -17,18 +17,34 @@ public final class SettingsRoutes {
         RouteSupport.route(router, "/api/settings/llm", "PUT", (ctx) -> handlePut(ctx.Request, ctx.Response));
     }
 
+    /** 全站共用一行配置且持有服务端 API Key：只有管理员能改（规则见 SecurityPolicy）。 */
+    static boolean isAdmin(SessionStore.Session session) {
+        java.util.Map<String, Object> user = com.aiinterview.server.db.UserDao.findById(session.userId);
+        String email = user == null ? null : String.valueOf(user.get("email"));
+        return com.aiinterview.server.SecurityPolicy.isAdmin(
+            email, session.userId, com.aiinterview.server.db.UserDao.firstUserId(), System.getenv());
+    }
+
     static void handleGet(HttpRequest request, HttpResponse response) throws Throwable {
-        if (RouteSupport.require(request, response) == null) {
+        SessionStore.Session session = RouteSupport.require(request, response);
+        if (session == null) {
             return;
         }
+        JSONObject config = LlmSettingsService.getConfig();
+        config.put("can_edit", isAdmin(session));
         JSONObject body = new JSONObject();
         body.put("success", true);
-        body.put("config", LlmSettingsService.getConfig());
+        body.put("config", config);
         RouteSupport.ok(response, body.toJSONString());
     }
 
     static void handlePut(HttpRequest request, HttpResponse response) throws Throwable {
-        if (RouteSupport.require(request, response) == null) {
+        SessionStore.Session session = RouteSupport.require(request, response);
+        if (session == null) {
+            return;
+        }
+        if (!isAdmin(session)) {
+            RouteSupport.error(response, 403, "只有管理员可以修改模型配置");
             return;
         }
         JSONObject payload = RouteSupport.parseBody(request);

@@ -105,7 +105,13 @@ export function LlmSettingsPage() {
             </div>
           </CardHeader>
           <CardContent>
+            {config && config.can_edit === false ? (
+              <p className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+                模型配置全站共用，只有管理员可以修改（管理员 = 最早注册的账号，或 .env 的 ADMIN_EMAILS）。
+              </p>
+            ) : null}
             <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+              <fieldset disabled={config?.can_edit === false} className="contents">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="provider">提供商</Label>
                 <Input
@@ -191,6 +197,7 @@ export function LlmSettingsPage() {
                   {saving ? "保存中…" : saved ? "已保存" : "保存配置"}
                 </Button>
               </div>
+              </fieldset>
             </form>
           </CardContent>
         </Card>

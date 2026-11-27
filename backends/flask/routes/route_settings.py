@@ -5,13 +5,15 @@ CONFIG_ENCRYPTION_KEY（缺失时由 APP_SECRET_KEY 派生），明文不落库�
 未保存数据库配置时运行时回退 .env 的 LLM_* 变量（见 utils.llm_config）。
 """
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, session
 
 from models import db, utc_now
 from models.LlmConfig import LlmConfig
 from utils.auth_security import applicant_required
 from utils.llm_config import get_llm_config, invalidate_llm_config_cache
 from utils.secret_box import decrypt_secret, encrypt_secret, mask_secret
+from utils import security_policy
+from utils.security_policy import is_admin_user
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -53,12 +55,16 @@ def get_llm_settings():
         payload["has_api_key"] = bool(env_key)
         payload["api_key_masked"] = mask_secret(env_key)
         payload["api_key_source"] = "environment" if env_key else "none"
+    payload["can_edit"] = is_admin_user(session.get("user_id"))
     return jsonify({"success": True, "config": payload})
 
 
 @settings_bp.route("/settings/llm", methods=["PUT"])
 @applicant_required
 def update_llm_settings():
+    # 全站共用一行配置且持有服务端 API Key：只有管理员能改
+    if not is_admin_user(session.get("user_id")):
+        return jsonify({"success": False, "message": "只有管理员可以修改模型配置"}), 403
     payload = request.get_json(silent=True) or {}
     row = _load_row()
     if row is None:
@@ -68,8 +74,10 @@ def update_llm_settings():
     for field in _TEXT_FIELDS:
         if field in payload:
             value = str(payload.get(field) or "").strip()
-            if field == "base_url" and value and not value.lower().startswith(("http://", "https://")):
-                return jsonify({"success": False, "message": "Base URL 必须以 http(s):// 开头"}), 400
+            if field == "base_url":
+                problem = security_policy.validate_base_url(value)
+                if problem:
+                    return jsonify({"success": False, "message": problem}), 400
             if field == "provider":
                 value = value.lower()
             setattr(row, field, value)

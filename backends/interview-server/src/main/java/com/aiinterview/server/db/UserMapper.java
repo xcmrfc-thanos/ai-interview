@@ -48,6 +48,9 @@ public interface UserMapper {
     @Select("SELECT COUNT(*) FROM users")
     long countUsers();
 
+    @Select("SELECT MIN(user_id) FROM users")
+    Long firstUserId();
+
     /** users 插入行载体（MyBatis 参数对象）。 */
     class UserRow {
         public long userId;

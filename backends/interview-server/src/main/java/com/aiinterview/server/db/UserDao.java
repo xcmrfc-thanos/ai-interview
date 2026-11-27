@@ -80,6 +80,13 @@ public final class UserDao {
         return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 
+    /** 最早注册用户的 id（管理员默认规则）；空表返回 null。 */
+    public static Long firstUserId() {
+        try (SqlSession session = MyBatis.open()) {
+            return session.getMapper(UserMapper.class).firstUserId();
+        }
+    }
+
     public static long countUsers() {
         try (SqlSession session = MyBatis.open()) {
             return session.getMapper(UserMapper.class).countUsers();

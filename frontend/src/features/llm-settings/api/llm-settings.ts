@@ -11,6 +11,8 @@ export type LlmSettings = {
   api_key_masked: string
   api_key_source: "database" | "environment" | "none"
   updated_at: string | null
+  /** 只有管理员能修改（全站共用一份配置，持有服务端 API Key） */
+  can_edit?: boolean
 }
 
 export const llmSettingsApi = {

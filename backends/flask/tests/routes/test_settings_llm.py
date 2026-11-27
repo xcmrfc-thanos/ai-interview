@@ -12,10 +12,44 @@ from utils.secret_box import decrypt_secret
 DUMMY_KEY = "unittest-dummy-key-1234567890"
 
 
-def login(client):
+ADMIN_EMAIL = "settings-admin@example.com"
+
+
+def _admin_user_id():
+    """测试库里的管理员账号（经 ADMIN_EMAILS 指定，避免依赖注册先后顺序）。"""
+    from models import db
+    from models.User import User
+
+    with application.app.app_context():
+        user = User.query.filter_by(email=ADMIN_EMAIL).first()
+        if user is None:
+            user = User(email=ADMIN_EMAIL, password="x", role="applicant")
+            db.session.add(user)
+            db.session.commit()
+        return user.user_id
+
+
+def login(client, user_id=None):
     with client.session_transaction() as session:
-        session["user_id"] = 1
+        session["user_id"] = user_id if user_id is not None else _admin_user_id()
         session["role"] = "applicant"
+
+
+@pytest.fixture(autouse=True)
+def _admin_env(monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", ADMIN_EMAIL)
+    # 测试不依赖真实 DNS：测试用域名解析到公网地址，内网地址照常被拒
+    import socket
+
+    from utils import security_policy
+
+    real = security_policy.validate_base_url
+
+    def resolve(host, port, proto=0):
+        address = "93.184.216.34" if not host[0].isdigit() else host
+        return [(socket.AF_INET, socket.SOCK_STREAM, proto, "", (address, port))]
+
+    monkeypatch.setattr(security_policy, "validate_base_url", lambda value, resolver=resolve: real(value, resolver))
 
 
 def _client():
@@ -156,3 +190,26 @@ def test_settings_llm_requires_login():
     client = application.app.test_client()
     assert client.get("/api/settings/llm").status_code == 401
     assert client.put("/api/settings/llm", json={}).status_code == 401
+
+
+
+def test_only_admin_can_update_llm_settings():
+    from models import db
+    from models.User import User
+
+    with application.app.app_context():
+        other = User.query.filter_by(email="settings-other@example.com").first()
+        if other is None:
+            other = User(email="settings-other@example.com", password="x", role="applicant")
+            db.session.add(other)
+            db.session.commit()
+        other_id = other.user_id
+    client = application.app.test_client()
+    login(client, other_id)
+    assert client.put("/api/settings/llm", json={"model": "x"}).status_code == 403
+    assert client.get("/api/settings/llm").get_json()["config"]["can_edit"] is False
+
+    admin = _client()
+    assert admin.get("/api/settings/llm").get_json()["config"]["can_edit"] is True
+    assert admin.put("/api/settings/llm", json={"base_url": "https://10.0.0.1/v1"}).status_code == 400
+    _cleanup()

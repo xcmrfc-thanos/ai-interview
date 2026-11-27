@@ -75,22 +75,28 @@ public final class ResumeRoutes {
             RouteSupport.json(response, 400, "{\"success\":false,\"message\":\"仅支持 PDF 或 DOCX 文件\"}");
             return;
         }
-        String safeName = secureName(storageName.trim()) + ext;
-        File target = new File(config.uploadDir(), safeName);
-        try (InputStream in = filePart.getInputStream()) {
-            Files.copy(in, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        }
-        if (!target.isFile() || target.length() == 0) {
-            RouteSupport.json(response, 500, "{\"success\":false,\"message\":\"文件保存失败\"}");
-            return;
-        }
-        JSONObject extraction = ResumeExtractor.extract(target);
         Map<String, Object> applicant = UserDao.findApplicantByUserId(session.userId);
         if (applicant == null) {
             RouteSupport.json(response, 404, "{\"success\":false,\"message\":\"申请人资料不存在\"}");
             return;
         }
         long applicantId = ((Number) applicant.get("applicant_id")).longValue();
+        String safeName = secureName(storageName.trim()) + ext;
+        // 磁盘文件名带申请人 id + 随机串：上传目录全员共用，只用用户填的名字会让同名上传覆盖别人的简历
+        String storedName = applicantId + "-" + java.util.UUID.randomUUID().toString().substring(0, 8) + "-" + safeName;
+        File target = new File(config.uploadDir(), storedName);
+        try (InputStream in = filePart.getInputStream()) {
+            if (!copyWithLimit(in, target, MAX_RESUME_BYTES)) {
+                target.delete();
+                RouteSupport.json(response, 413, "{\"success\":false,\"message\":\"简历文件不能超过 10MB\"}");
+                return;
+            }
+        }
+        if (!target.isFile() || target.length() == 0) {
+            RouteSupport.json(response, 500, "{\"success\":false,\"message\":\"文件保存失败\"}");
+            return;
+        }
+        JSONObject extraction = ResumeExtractor.extract(target);
         long resumeId = ResumeDao.create(applicantId, target.getAbsolutePath(), safeName,
             extraction.toJSONString());
         ResumeAnalyzer.start(resumeId);
@@ -103,6 +109,25 @@ public final class ResumeRoutes {
         body.put("status", extraction.getString("status"));
         body.put("analysis_status", "pending");
         RouteSupport.json(response, 201, body);
+    }
+
+    static final long MAX_RESUME_BYTES = 10L * 1024 * 1024;
+
+    /** 边写边计数，超过上限立即停止（而不是整个写完再判断）；超限返回 false。 */
+    static boolean copyWithLimit(InputStream in, File target, long limit) throws java.io.IOException {
+        byte[] buffer = new byte[8192];
+        long total = 0;
+        try (java.io.OutputStream out = Files.newOutputStream(target.toPath())) {
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                total += n;
+                if (total > limit) {
+                    return false;
+                }
+                out.write(buffer, 0, n);
+            }
+        }
+        return true;
     }
 
     private static void handleList(tech.smartboot.feat.core.server.HttpRequest request,

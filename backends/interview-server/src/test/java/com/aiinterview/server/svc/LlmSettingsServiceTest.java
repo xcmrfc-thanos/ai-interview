@@ -31,6 +31,15 @@ class LlmSettingsServiceTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        // 不依赖真实 DNS：只拒绝明显的内网地址，其余视为公网（真实规则见 SecurityPolicyTest）
+        LlmSettingsService.baseUrlValidator = value -> com.aiinterview.server.SecurityPolicy.validateBaseUrl(
+            value, java.util.Collections.emptyMap(), host -> {
+                try {
+                    return new java.net.InetAddress[] {java.net.InetAddress.getByName("93.184.216.34")};
+                } catch (java.net.UnknownHostException e) {
+                    return null;
+                }
+            });
         String db = tempDir.resolve("test.db").toString();
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db);
              Statement st = conn.createStatement()) {

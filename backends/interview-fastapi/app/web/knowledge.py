@@ -13,6 +13,7 @@ from app.db.models import KnowledgeItem
 from app.svc.knowledge_service import KnowledgeService
 
 router = APIRouter(tags=["knowledge"])
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 
 @router.get("/knowledge")
@@ -114,7 +115,11 @@ def import_knowledge(
     try:
         with tempfile.TemporaryDirectory(prefix="knowledge-import-") as directory:
             target = Path(directory) / filename
-            target.write_bytes(file.file.read())
+            content = file.file.read(MAX_IMPORT_BYTES + 1)
+            if len(content) > MAX_IMPORT_BYTES:
+                response.status_code = 413
+                return {"success": False, "message": "导入文件不能超过 5MB"}
+            target.write_bytes(content)
             result = KnowledgeService(db).import_file(session.user_id, target)
     except (OSError, TypeError, ValueError) as error:
         response.status_code = 400

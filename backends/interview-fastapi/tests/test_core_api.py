@@ -83,3 +83,16 @@ def test_knowledge_and_plans(client):
     archived = client.delete(f"/api/interview-plans/{plan_id}")
     assert archived.status_code == 200
     assert archived.json()["plan"]["status"] == "archived"
+
+
+def test_llm_settings_admin_only_and_base_url_validated(client, monkeypatch):
+    monkeypatch.setenv("APP_SECRET_KEY", "test-secret-key-for-settings")
+    monkeypatch.delenv("ADMIN_EMAILS", raising=False)
+    _register_and_login(client, "first-admin@example.com")  # 最早注册 = 管理员
+    assert client.get("/api/settings/llm").json()["config"]["can_edit"] is True
+    bad = client.put("/api/settings/llm", json={"base_url": "http://169.254.169.254/latest"})
+    assert bad.status_code == 400
+
+    _register_and_login(client, "second@example.com")
+    assert client.get("/api/settings/llm").json()["config"]["can_edit"] is False
+    assert client.put("/api/settings/llm", json={"model": "x"}).status_code == 403

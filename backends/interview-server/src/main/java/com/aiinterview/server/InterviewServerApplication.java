@@ -30,6 +30,12 @@ public class InterviewServerApplication {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InterviewServerApplication.class);
 
     public static void main(String[] args) {
+        String secretProblem = SecurityPolicy.secretKeyProblem(System.getenv("APP_SECRET_KEY"));
+        if (secretProblem != null) {
+            // 占位 / 过短的密钥等于公开：可解密库里加密保存的 LLM API Key
+            System.err.println("拒绝启动：" + secretProblem + "。请在 .env 中设置足够长的随机值");
+            System.exit(1);
+        }
         AppConfig config = AppConfig.load();
         config.validate();
         Db.init(config);
@@ -70,9 +76,16 @@ public class InterviewServerApplication {
         );
         ReadyRoutes.register(router);
         if (config.isInProcessAsr()) {
-            router.route("/mica/voice/ws/online-asr", (ctx) ->
-                ctx.Request.upgrade(new AsrWebSocketUpgrade(AsrEngine.getInstance().onlineAsr(config)))
-            );
+            router.route("/mica/voice/ws/online-asr", (ctx) -> {
+                // ASR 解码很耗 CPU：未授权连接直接拒绝，避免被匿名拿来消耗资源
+                if (!AsrGatewayAuth.allowed(ctx.Request.getParameter("token"),
+                    ctx.Request.getRemoteAddress(), System.getenv())) {
+                    ctx.Response.setHttpStatus(tech.smartboot.feat.core.common.HttpStatus.UNAUTHORIZED);
+                    ctx.Response.write("{\"success\":false,\"message\":\"ASR 网关需要令牌\"}");
+                    return;
+                }
+                ctx.Request.upgrade(new AsrWebSocketUpgrade(AsrEngine.getInstance().onlineAsr(config)));
+            });
         } else {
             router.route("/mica/voice/ws/online-asr", (ctx) -> {
                 ctx.Response.setHttpStatus(tech.smartboot.feat.core.common.HttpStatus.NOT_FOUND);

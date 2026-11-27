@@ -272,4 +272,10 @@ def create_asr_client(source: str = "mixed") -> SherpaOnnxAsrClient | MicaVoiceC
         )
     from .mica_voice_client import MicaVoiceClient
 
+    # 网关开启 ASR_GATEWAY_TOKEN 时附带同一令牌（网关未配置令牌时只接受本机连接）
+    token = os.getenv("ASR_GATEWAY_TOKEN", "").strip()
+    if token and "token=" not in asr_url:
+        from urllib.parse import quote
+
+        asr_url = f"{asr_url}{'&' if '?' in asr_url else '?'}token={quote(token)}"
     return MicaVoiceClient(asr_url, source=source)

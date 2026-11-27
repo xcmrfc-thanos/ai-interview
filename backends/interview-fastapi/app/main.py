@@ -14,11 +14,16 @@ from app.config import load_settings
 from app.db.engine import init_engine
 from app.web import build_api_router
 from app.web.copilot_ws import router as copilot_ws_router
+from app.security import secret_key_problem
 from app.web.resumes import serve_upload
 
 
 def create_app(database_url: str | None = None) -> FastAPI:
     settings = load_settings()
+    problem = secret_key_problem(settings.app_secret_key)
+    if problem:
+        # 占位 / 过短的密钥等于公开：可解密库里加密保存的 LLM API Key
+        raise RuntimeError(f"拒绝启动：{problem}")
     init_engine(database_url)
 
     app = FastAPI(

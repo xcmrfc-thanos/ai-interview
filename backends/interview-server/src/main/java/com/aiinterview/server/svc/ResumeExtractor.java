@@ -70,7 +70,7 @@ public final class ResumeExtractor {
             try (java.io.InputStream in = zip.getInputStream(entry)) {
                 bytes = readAll(in);
             }
-            Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            Document doc = safeDocumentBuilderFactory().newDocumentBuilder()
                 .parse(new java.io.ByteArrayInputStream(bytes));
             NodeList nodes = doc.getElementsByTagName("w:t");
             for (int i = 0; i < nodes.getLength(); i++) {
@@ -135,11 +135,32 @@ public final class ResumeExtractor {
         return dot < 0 ? "" : name.substring(dot);
     }
 
+    /** document.xml 解压后上限：正常简历远小于此值，超限视为压缩炸弹。 */
+    static final int MAX_DOCX_XML_BYTES = 20 * 1024 * 1024;
+
+    /**
+     * 禁用 DTD 与外部实体（XXE）：恶意 docx 可借外部实体读取服务器文件（如 .env）并经 LLM 分析回显。
+     * 与 Flask 端 defusedxml(forbid_dtd=True) 同等防护。
+     */
+    static DocumentBuilderFactory safeDocumentBuilderFactory() throws javax.xml.parsers.ParserConfigurationException {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        return factory;
+    }
+
     private static byte[] readAll(java.io.InputStream in) throws IOException {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int n;
         while ((n = in.read(buffer)) > 0) {
+            if (out.size() + n > MAX_DOCX_XML_BYTES) {
+                throw new IOException("docx 内容过大");
+            }
             out.write(buffer, 0, n);
         }
         return out.toByteArray();

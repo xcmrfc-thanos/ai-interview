@@ -40,9 +40,13 @@ public class OnlineAsrWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        Map<String, Object> payload = mapper.readValue(
-            message.getPayload(), new TypeReference<Map<String, Object>>() { }
-        );
+        Map<String, Object> payload;
+        try {
+            payload = mapper.readValue(message.getPayload(), new TypeReference<Map<String, Object>>() { });
+        } catch (java.io.IOException invalid) {
+            send(session, "error", "无效的控制帧");
+            return;
+        }
         String type = String.valueOf(payload.get("type"));
         if ("config".equals(type)) {
             send(session, "config-ack", null);
@@ -85,7 +89,8 @@ public class OnlineAsrWebSocketHandler extends TextWebSocketHandler {
                 clearTranscriptCache(session);
             }
         } catch (RuntimeException error) {
-            send(session, "error", error.getMessage());
+            // 不把异常原文回给调用方（可能含内部路径 / 实现细节）
+            send(session, "error", "转写异常，请重新开始");
         }
     }
 

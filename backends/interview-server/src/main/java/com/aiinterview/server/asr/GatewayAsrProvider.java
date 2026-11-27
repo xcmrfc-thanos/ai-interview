@@ -32,7 +32,7 @@ public final class GatewayAsrProvider implements AsrProvider {
 
     /** 探测网关是否可握手（用于 /api/ready）。 */
     public static boolean probeReachable(AppConfig config) {
-        URI uri = URI.create(config.asrGatewayUrl());
+        URI uri = URI.create(withToken(config.asrGatewayUrl()));
         CountDownLatch latch = new CountDownLatch(1);
         AtomicBoolean ok = new AtomicBoolean(false);
         WebSocketClient client = new WebSocketClient(uri) {
@@ -90,7 +90,7 @@ public final class GatewayAsrProvider implements AsrProvider {
         GatewayAsrSession(AppConfig config, Consumer<AsrResult> listener) {
             this.config = config;
             this.listener = listener;
-            this.uri = URI.create(config.asrGatewayUrl());
+            this.uri = URI.create(withToken(config.asrGatewayUrl()));
             this.sender = new BoundedExecutor(1, PCM_QUEUE_SIZE, "gateway-asr-send");
             connect();
         }
@@ -238,6 +238,20 @@ public final class GatewayAsrProvider implements AsrProvider {
             } catch (RuntimeException ignored) {
                 return new JSONObjectSafe(null);
             }
+        }
+    }
+
+    /** 网关开启 ASR_GATEWAY_TOKEN 时，在 URL 上附带同一令牌。 */
+    static String withToken(String url) {
+        String token = System.getenv().getOrDefault("ASR_GATEWAY_TOKEN", "").trim();
+        if (token.isEmpty() || url.contains("token=")) {
+            return url;
+        }
+        try {
+            return url + (url.contains("?") ? "&" : "?") + "token="
+                + java.net.URLEncoder.encode(token, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return url;
         }
     }
 }

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from uuid import uuid4
+
+MAX_RESUME_BYTES = 10 * 1024 * 1024
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -88,8 +91,12 @@ def upload_resume(
         return {"success": False, "message": "申请人资料不存在"}
 
     upload_dir = load_settings().upload_dir
-    target = upload_dir / safe_name
-    content = file.file.read()
+    # 磁盘文件名带申请人 id + 随机串：上传目录全员共用，只用用户填的名字会被同名上传覆盖
+    target = upload_dir / f"{applicant.applicant_id}-{uuid4().hex[:8]}-{safe_name}"
+    content = file.file.read(MAX_RESUME_BYTES + 1)
+    if len(content) > MAX_RESUME_BYTES:
+        response.status_code = 413
+        return {"success": False, "message": "简历文件不能超过 10MB"}
     if not content:
         response.status_code = 500
         return {"success": False, "message": "文件保存失败"}
@@ -154,17 +161,16 @@ def serve_upload(session: ApplicantSession, db: DbSession, filename: str):
     applicant = _applicant(db, session.user_id)
     if applicant is None:
         return JSONResponse(status_code=404, content={"success": False, "message": "简历不存在"})
-    resume = db.scalar(
-        select(Resume).where(
-            Resume.applicant_id == applicant.applicant_id,
-            Resume.filename == filename,
-        )
+    # 按磁盘文件名（file_url 的文件名）匹配本人的简历；兼容旧数据按显示名匹配
+    resumes = db.scalars(select(Resume).where(Resume.applicant_id == applicant.applicant_id)).all()
+    resume = next((r for r in resumes if Path(r.file_url or "").name == filename), None) or next(
+        (r for r in resumes if r.filename == filename), None
     )
     if resume is None:
         return JSONResponse(status_code=404, content={"success": False, "message": "简历不存在"})
     path = Path(resume.file_url)
     if not path.is_file():
-        path = load_settings().upload_dir / filename
+        path = load_settings().upload_dir / Path(resume.file_url or filename).name
     if not path.is_file():
         return JSONResponse(status_code=404, content={"success": False, "message": "简历不存在"})
     return FileResponse(path)
