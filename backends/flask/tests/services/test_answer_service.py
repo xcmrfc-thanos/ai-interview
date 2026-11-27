@@ -158,3 +158,42 @@ def test_unsupported_numbers_reuses_context_number_set():
     assert _unsupported_numbers("没有数字", context) == set()
     info = _context_numbers.cache_info()
     assert info.misses == 1 and info.hits == 2
+
+
+def test_cancel_closes_upstream_stream_and_timeout_is_reported():
+    import threading
+
+    from services.answer_service import AnswerService
+
+    closed = []
+    release = threading.Event()
+
+    def slow_stream(_messages):
+        try:
+            yield '{"type":"answer_points","answer_points":["a"]}\n'
+            release.wait(2)
+            yield '{"type":"answer_delta","text":"late"}\n'
+        finally:
+            closed.append(True)
+
+    service = AnswerService(slow_stream, emit_interval=0)
+    results = []
+    worker = threading.Thread(target=lambda: results.append(service.generate("s1", {"text": "q"}, lambda *_: None)))
+    worker.start()
+    import time as _t
+    _t.sleep(0.1)
+    service.cancel("s1")
+    release.set()
+    worker.join(3)
+    assert results and results[0]["cancelled"] is True
+    assert closed == [True]
+
+    class APITimeoutError(Exception):
+        pass
+
+    def timeout_stream(_messages):
+        raise APITimeoutError("timed out")
+        yield  # pragma: no cover
+
+    result = AnswerService(timeout_stream, emit_interval=0).generate("s2", {"text": "q"}, lambda *_: None)
+    assert result["error_code"] == "LLM_TIMEOUT"

@@ -25,6 +25,7 @@ def search_knowledge():
         tech_tags=request.args.getlist("tech_tag"),
         role_tags=request.args.getlist("role_tag"),
         difficulty=request.args.get("difficulty"),
+        limit=200,  # 列表页：不再只显示 5 条
     )
     stats = service.stats(session["user_id"])
     return jsonify({

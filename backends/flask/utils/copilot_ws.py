@@ -37,9 +37,15 @@ CODE_SOURCES = {code: name for name, code in SOURCE_CODES.items()}
 
 def _stream_llm(messages):
     stream = chat_complete(messages, kind="copilot", stream=True)
-    for chunk in stream:
-        if chunk.choices and chunk.choices[0].delta.content:
-            yield chunk.choices[0].delta.content
+    try:
+        for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+    finally:
+        # 生成器被 close()（回答被取消）时同步关闭 SDK 的 HTTP 流，断开与模型服务的连接
+        close = getattr(stream, "close", None)
+        if callable(close):
+            close()
 
 
 def _parse_audio_frame(data):

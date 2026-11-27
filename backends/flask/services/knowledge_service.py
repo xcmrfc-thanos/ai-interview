@@ -7,6 +7,7 @@ from pathlib import Path
 
 from models import db
 from models.KnowledgeItem import KnowledgeItem
+from services.retrieval import bm25_rank, query_terms, tokenize
 
 
 SUPPORTED_SUFFIXES = {".json", ".md", ".markdown", ".txt"}
@@ -101,15 +102,36 @@ class KnowledgeService:
         return stats
 
     def search(self, user_id, query, tech_tags=None, role_tags=None, difficulty=None, limit=5):
+        """BM25 检索（中文两字切分）。query 为空时按标签 / 难度过滤后列出（用于列表页浏览）。
+
+        技术标签与岗位并入查询（标签命中会提升相关条目），但不单独决定命中：
+        原实现「无查询词时所有条目得 1 分」会把无关条目塞进实时回答的上下文。
+        """
         candidates = KnowledgeItem.query.filter_by(user_id=user_id, is_enabled=True).all()
-        terms = _query_terms(query)
-        scored = []
-        for item in candidates:
-            score = _score(item, query, tech_tags or [], role_tags or [], difficulty, terms=terms)
-            if score > 0:
-                scored.append((score, item))
-        scored.sort(key=lambda pair: (-pair[0], pair[1].item_id))
-        return [_serialize(item) for _, item in scored[: min(max(limit, 1), 5)]]
+        tech = [str(tag) for tag in (tech_tags or []) if tag]
+        roles = [str(tag) for tag in (role_tags or []) if tag]
+        if not str(query or "").strip():
+            wanted = {tag.casefold() for tag in tech}
+            picked = [
+                item for item in candidates
+                if (not wanted or wanted & {t.casefold() for t in item.tech_tags or []})
+                and (not difficulty or item.difficulty == difficulty)
+            ]
+            picked.sort(key=lambda item: item.item_id)
+            return [_serialize(item) for item in picked[: max(limit, 1)]]
+        expanded = " ".join([str(query)] + tech + roles)
+        documents = [(item.item_id, _fields(item)) for item in candidates]
+        by_id = {item.item_id: item for item in candidates}
+        ranked = bm25_rank(expanded, documents, top_k=max(limit, 1))
+        # 至少要命中问题本身的一个词：只靠岗位标签命中的条目与这道题无关
+        own_terms = set(query_terms(query))
+        results = []
+        for item_id, _score in ranked:
+            item = by_id[item_id]
+            item_tokens = {t for text, _w in _fields(item) for t in tokenize(text)}
+            if own_terms & item_tokens:
+                results.append(_serialize(item))
+        return results
 
     @staticmethod
     def stats(user_id):
@@ -159,31 +181,15 @@ def _content_hash(data):
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
-_TERM_PATTERN = re.compile(r"[\w\u4e00-\u9fff]+")
-
-
-def _query_terms(query):
-    return [term.casefold() for term in _TERM_PATTERN.findall(query or "") if term]
-
-
-def _score(item, query, tech_tags, role_tags, difficulty, terms=None):
-    if terms is None:
-        terms = _query_terms(query)
-    title = item.title.casefold()
-    question = item.question.casefold()
-    body = " ".join([item.core_conclusion or "", item.standard_answer or ""]).casefold()
-    score = sum(8 for term in terms if term in title)
-    score += sum(10 for term in terms if term in question)
-    score += sum(2 for term in terms if term in body)
-    item_tech = {tag.casefold() for tag in item.tech_tags or []}
-    item_roles = {tag.casefold() for tag in item.role_tags or []}
-    score += 6 * len(item_tech & {tag.casefold() for tag in tech_tags})
-    score += 4 * len(item_roles & {tag.casefold() for tag in role_tags})
-    if difficulty and item.difficulty == difficulty:
-        score += 2
-    if not terms and not tech_tags and not role_tags and not difficulty:
-        score = 1
-    return score
+def _fields(item):
+    """检索字段与权重：标题 / 问题最能代表条目主题，标签次之，答案正文最低。"""
+    return [
+        (item.title or "", 3),
+        (item.question or "", 3),
+        (" ".join(item.tech_tags or []) + " " + (item.category or ""), 2),
+        (" ".join(item.answer_points or []) + " " + (item.core_conclusion or ""), 1),
+        (item.standard_answer or "", 1),
+    ]
 
 
 def _serialize(item):

@@ -11,10 +11,10 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import KnowledgeItem, utc_now
+from app.svc.retrieval import bm25_rank, query_terms, tokenize
 
 SUPPORTED_SUFFIXES = {".json", ".md", ".markdown", ".txt"}
 LIST_FIELDS = ("role_tags", "tech_tags", "answer_points", "follow_ups", "pitfalls")
-_TERM_PATTERN = re.compile(r"[\w\u4e00-\u9fff]+")
 # SQLite 旧版本单条语句参数上限 999，IN 查询按此分批
 _IN_CHUNK = 500
 
@@ -79,17 +79,25 @@ class KnowledgeService:
                 KnowledgeItem.is_enabled.is_(True),
             )
         ).all()
-        # 查询词与标签集合只算一次，而不是每个候选条目重算
-        terms = _query_terms(query)
-        wanted_tech = {tag.casefold() for tag in tech_tags or []}
-        wanted_roles = {tag.casefold() for tag in role_tags or []}
-        scored = []
-        for item in candidates:
-            score = _score(item, terms, wanted_tech, wanted_roles, difficulty)
-            if score > 0:
-                scored.append((score, item))
-        scored.sort(key=lambda pair: (-pair[0], pair[1].item_id))
-        return [_serialize(item) for _, item in scored[: max(limit, 1)]]
+        tech = [str(tag) for tag in tech_tags or [] if tag]
+        if not str(query or "").strip():
+            # 无关键词：按标签 / 难度过滤后列出（列表页浏览）
+            wanted = {tag.casefold() for tag in tech}
+            picked = [
+                item for item in candidates
+                if (not wanted or wanted & {t.casefold() for t in item.tech_tags or []})
+                and (not difficulty or item.difficulty == difficulty)
+            ]
+            return [_serialize(item) for item in sorted(picked, key=lambda i: i.item_id)[: max(limit, 1)]]
+        # BM25（中文两字切分），与 Flask / Java 同一检索
+        by_id = {item.item_id: item for item in candidates}
+        expanded = " ".join([str(query)] + tech + [str(tag) for tag in role_tags or [] if tag])
+        ranked = bm25_rank(expanded, [(item.item_id, _fields(item)) for item in candidates], top_k=max(limit, 1))
+        own = set(query_terms(query))
+        return [
+            _serialize(by_id[item_id]) for item_id, _ in ranked
+            if own & {t for text, _w in _fields(by_id[item_id]) for t in tokenize(text)}
+        ]
 
     def stats(self, user_id: int) -> dict:
         # SQL 聚合计数，避免为了数条数把整表（含长文本/JSON 列）加载进内存
@@ -210,28 +218,14 @@ def _content_hash(data):
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
-def _query_terms(query):
-    return [term.casefold() for term in _TERM_PATTERN.findall(query or "") if term]
-
-
-def _score(item, terms, wanted_tech, wanted_roles, difficulty):
-    if not terms and not wanted_tech and not wanted_roles and not difficulty:
-        return 1
-    score = 0
-    if terms:
-        title = item.title.casefold()
-        question = item.question.casefold()
-        body = " ".join([item.core_conclusion or "", item.standard_answer or ""]).casefold()
-        score += sum(8 for term in terms if term in title)
-        score += sum(10 for term in terms if term in question)
-        score += sum(2 for term in terms if term in body)
-    if wanted_tech:
-        score += 6 * len({tag.casefold() for tag in item.tech_tags or []} & wanted_tech)
-    if wanted_roles:
-        score += 4 * len({tag.casefold() for tag in item.role_tags or []} & wanted_roles)
-    if difficulty and item.difficulty == difficulty:
-        score += 2
-    return score
+def _fields(item):
+    return [
+        (item.title or "", 3),
+        (item.question or "", 3),
+        (" ".join(item.tech_tags or []) + " " + (item.category or ""), 2),
+        (" ".join(item.answer_points or []) + " " + (item.core_conclusion or ""), 1),
+        (item.standard_answer or "", 1),
+    ]
 
 
 def _serialize(item):

@@ -117,7 +117,7 @@ public class InterviewServerApplication {
                 return;
             }
             ctx.Request.upgrade(new CopilotWs(AsrProviders.copilot(), config,
-                new Llm(), session.userId));
+                Llm.forCopilot(), session.userId));
         });
         ReviewRoutes.init(config);
         ReviewRoutes.register(router);

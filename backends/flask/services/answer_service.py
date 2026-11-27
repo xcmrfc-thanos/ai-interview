@@ -52,8 +52,10 @@ class AnswerService:
         ttfb_ms = None
         started_ms = time.monotonic()
 
+        stream = None
         try:
-            for chunk in self.stream_complete(messages):
+            stream = self.stream_complete(messages)
+            for chunk in stream:
                 if token["cancelled"]:
                     result["cancelled"] = True
                     return result
@@ -74,17 +76,26 @@ class AnswerService:
                     completed_seen = self._apply_event(
                         key, event, result, emit, context_text, self.emit_interval
                     ) or completed_seen
-        except TimeoutError:
-            result["error_code"] = "LLM_TIMEOUT"
-        except (RuntimeError, ValueError, OSError):
-            result["error_code"] = "LLM_STREAM_ERROR"
-        except Exception:
-            # 第三方 OpenAI 兼容客户端异常不一定继承标准 IO/RuntimeError；
-            # 即使供应商异常，也要向前端发送完成事件，避免界面永久停在加载态。
-            result["error_code"] = "LLM_STREAM_ERROR"
+        except Exception as error:  # noqa: BLE001 先识别超时，其余异常按流错误处理
+            # openai.APITimeoutError 不是内置 TimeoutError 的子类，原 except TimeoutError 永远匹配不到
+            if isinstance(error, TimeoutError) or type(error).__name__ in {"APITimeoutError", "ReadTimeout", "ConnectTimeout"}:
+                result["error_code"] = "LLM_TIMEOUT"
+            elif isinstance(error, (RuntimeError, ValueError, OSError)):
+                result["error_code"] = "LLM_STREAM_ERROR"
+            else:
+                # 第三方 OpenAI 兼容客户端异常不一定继承标准 IO/RuntimeError；
+                # 即使供应商异常，也要向前端发送完成事件，避免界面永久停在加载态。
+                result["error_code"] = "LLM_STREAM_ERROR"
         finally:
             if self._active.get(key) is token:
                 self._active.pop(key, None)
+            # 被新问题取消或出错时关闭上游流：只是停止读取的话，HTTP 流会继续跑完、白白消耗 token
+            close = getattr(stream, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
 
         if token["cancelled"]:
             result["cancelled"] = True

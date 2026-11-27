@@ -44,9 +44,17 @@ def chat_complete(messages, kind="default", timeout=None, temperature=0.2, **kwa
     else:
         model = config["model"]
     client = get_llm_client(timeout=timeout)
+    if kind == "copilot":
+        # 实时回答：不自动重试（SDK 默认重试 2 次，一次超时会被放大成三倍等待），限制输出长度
+        client = client.with_options(max_retries=0)
+        kwargs.setdefault("max_tokens", COPILOT_MAX_TOKENS)
     return client.chat.completions.create(
         model=model, messages=messages, temperature=temperature, **kwargs
     )
+
+
+# 要点 + 参考回答约 300–600 字，900 tokens 留足余量又能截住失控的长输出
+COPILOT_MAX_TOKENS = 900
 
 
 @lru_cache(maxsize=8)

@@ -36,8 +36,8 @@ class ContextService:
                 question,
                 tech_tags=plan.tech_tags if plan else [],
                 role_tags=[plan.position_name] if plan else [],
-                difficulty=plan.level if plan else None,
-                limit=5,
+                difficulty=None,
+                limit=3,  # spec §5.3：最多注入 3–5 条；实时场景取 3 条控制提示词长度
             )
         except (RuntimeError, OSError, ValueError):
             return {
@@ -56,10 +56,7 @@ class ContextService:
         sections = [
             {"type": "current_question", "content": str(question or "").strip()},
             {"type": "job_description", "content": str(getattr(plan, "job_description", "") or "")},
-            {
-                "type": "resume_facts",
-                "content": json.dumps(getattr(resume, "parsed_data", {}) or {}, ensure_ascii=False, sort_keys=True),
-            },
+            {"type": "resume_facts", "content": resume_digest(getattr(resume, "parsed_data", None))},
         ]
         # P2 prompt 瘦身：实时场景只保留最近 2 轮，旧参考回答截断——
         # 历史价值主要在问题本身，完整旧回答只增加 token 与延迟。
@@ -131,3 +128,54 @@ def _render(sections):
             attributes = f' item_id="{section.get("item_id", "")}"'
         chunks.append(f"<{kind}{attributes}>\n{section['content']}\n</{kind}>")
     return "\n".join(chunks)
+
+
+RESUME_DIGEST_CHARS = 2500
+
+
+def resume_digest(parsed_data, limit=RESUME_DIGEST_CHARS):
+    """简历事实摘要：优先用 LLM 结构化分析结果压成「字段: 值」行，缺失时回落原文开头。
+
+    原实现每个问题都把整份 parsed_data（含简历原文全文 + AI 分析）JSON 塞进提示词，
+    超出预算时先挤掉最近对话与知识、再从中间截断成非法 JSON；摘要只算一次长度、稳定可控。
+    """
+    data = parsed_data
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except ValueError:
+            return data[:limit]
+    if not isinstance(data, dict):
+        return ""
+    lines = []
+    source = data.get("ai_analysis") if isinstance(data.get("ai_analysis"), dict) else None
+    if source:
+        _flatten(source, "", lines)
+    else:
+        facts = data.get("facts")
+        skills = (facts.get("skills") if isinstance(facts, dict) else None) or data.get("keywords") or []
+        if isinstance(skills, list) and skills:
+            lines.append("技能关键词: " + "、".join(map(str, skills)))
+        elif facts and not isinstance(facts, dict):
+            lines.append(f"简历要点: {facts}")
+        text = str(data.get("extracted_text") or "").strip()
+        if text:
+            lines.append(text)
+    digest = "\n".join(lines)
+    return digest if len(digest) <= limit else digest[:limit] + "…"
+
+
+def _flatten(value, prefix, lines, depth=0):
+    if depth > 4 or value in (None, "", [], {}):
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _flatten(item, f"{prefix}{key}" if not prefix else f"{prefix}.{key}", lines, depth + 1)
+    elif isinstance(value, list):
+        if all(not isinstance(item, (dict, list)) for item in value):
+            lines.append(f"{prefix}: " + "、".join(str(item) for item in value if item not in (None, "")))
+        else:
+            for item in value:
+                _flatten(item, prefix, lines, depth + 1)
+    else:
+        lines.append(f"{prefix}: {value}")

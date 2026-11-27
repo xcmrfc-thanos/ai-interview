@@ -30,6 +30,17 @@ public final class Llm {
     private volatile String chatBaseUrl;
     private volatile String chatModelName;
     private volatile String chatApiKey;
+    /** 实时回答专用：使用 Copilot 快模型，并在请求体里设置 temperature 与 max_tokens。 */
+    private final boolean copilot;
+
+    /** 要点 + 参考回答约 300–600 字，900 tokens 留足余量又能截住失控的长输出（与 Flask 一致）。 */
+    static final int COPILOT_MAX_TOKENS = 900;
+    static final double COPILOT_TEMPERATURE = 0.3;
+
+    /** 实时 Copilot 回答用的 Llm：原实现一直用主模型，配置的快模型只用于展示。 */
+    public static Llm forCopilot() {
+        return new Llm(LlmConfigProvider.instance(), llmTimeoutFromEnv(), true);
+    }
 
     /** 生产构造：配置来自 LlmConfigProvider（env + llm_config 表，保存后立即生效）。 */
     public Llm() {
@@ -37,9 +48,14 @@ public final class Llm {
     }
 
     public Llm(LlmConfigProvider provider, long timeoutSeconds) {
+        this(provider, timeoutSeconds, false);
+    }
+
+    Llm(LlmConfigProvider provider, long timeoutSeconds, boolean copilot) {
         this.provider = provider;
         this.timeoutSeconds = timeoutSeconds;
         this.fixedChatModel = null;
+        this.copilot = copilot;
     }
 
     /** 测试注入 mock ChatModel 与超时（AnswerServiceTest / CopilotWsControlTest 使用）。 */
@@ -47,6 +63,12 @@ public final class Llm {
         this.provider = null;
         this.fixedChatModel = chatModel;
         this.timeoutSeconds = timeoutSeconds;
+        this.copilot = false;
+    }
+
+    /** 当前调用应使用的模型名（包内可见，供测试验证）。 */
+    String modelFor(EffectiveConfig cfg) {
+        return copilot && cfg.copilotModel != null && !cfg.copilotModel.trim().isEmpty() ? cfg.copilotModel : cfg.model;
     }
 
     private static long llmTimeoutFromEnv() {
@@ -63,19 +85,26 @@ public final class Llm {
             return fixedChatModel;
         }
         EffectiveConfig cfg = provider.effective();
+        String modelName = modelFor(cfg);
         ChatModel current = chatModel;
         if (current != null && chatBaseUrl != null && chatModelName != null
-            && chatBaseUrl.equals(cfg.baseUrl) && chatModelName.equals(cfg.model)
+            && chatBaseUrl.equals(cfg.baseUrl) && chatModelName.equals(modelName)
             && Objects.equals(chatApiKey, cfg.apiKey)) {
             return current;
         }
-        ChatModel created = FeatAI.chatModel(opts -> opts
-            .baseUrl(cfg.baseUrl)
-            .model(cfg.model)
-            .apiKey(cfg.apiKey));
+        ChatModel created = FeatAI.chatModel(opts -> {
+            opts.baseUrl(cfg.baseUrl).model(modelName).apiKey(cfg.apiKey);
+            if (copilot) {
+                // feat-ai 的 chatStream 不接收 temperature 参数（调用方传的值原本被丢弃），经请求体透传
+                opts.extraBody(body -> {
+                    body.put("temperature", COPILOT_TEMPERATURE);
+                    body.put("max_tokens", COPILOT_MAX_TOKENS);
+                });
+            }
+        });
         chatModel = created;
         chatBaseUrl = cfg.baseUrl;
-        chatModelName = cfg.model;
+        chatModelName = modelName;
         chatApiKey = cfg.apiKey;
         return created;
     }
