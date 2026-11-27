@@ -43,15 +43,21 @@ export function KnowledgePage() {
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const title = String(form.get("title") || "").trim();
     const body = {
-      title: String(form.get("title") || "").trim(),
-      content: String(form.get("content") || "").trim(),
+      title,
+      // 后端以「标题 + 问题」去重；未填问题时沿用标题
+      question: String(form.get("question") || "").trim() || title,
+      standard_answer: String(form.get("standard_answer") || "").trim() || null,
       category: String(form.get("category") || "").trim() || null,
-      tech_tag: String(form.get("tech_tag") || "").trim() || null,
+      tech_tags: String(form.get("tech_tags") || "")
+        .split(/[,，]/)
+        .map((tag) => tag.trim())
+        .filter(Boolean),
     };
     setSaveError("");
     try {
-      await saveKnowledge.mutateAsync({ id: editing ? (editing.item_id ?? editing.id ?? null) : null, body });
+      await saveKnowledge.mutateAsync({ id: editing?.item_id ?? null, body });
       setEditing(null);
       setCreating(false);
     } catch (err) {
@@ -72,7 +78,6 @@ export function KnowledgePage() {
     input.value = "";
   }
 
-  const idOf = (item: KnowledgeItem) => item.item_id ?? item.id;
 
   return (
     <>
@@ -154,25 +159,25 @@ export function KnowledgePage() {
             {items.map((item, idx) => (
               <button
                 type="button"
-                key={idOf(item) ?? idx}
-                className="flex flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-hover"
+                key={item.item_id ?? idx}
+                className="flex flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-accent"
                 onClick={() => setEditing(item)}
               >
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium">{item.title}</span>
-                  {item.tech_tag ? (
-                    <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground">
-                      {item.tech_tag}
+                  {item.tech_tags.map((tag) => (
+                    <span key={tag} className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                      {tag}
                     </span>
-                  ) : null}
+                  ))}
                   {item.category ? (
-                    <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground">
+                    <span className="rounded-sm border border-border px-1.5 py-0.5 text-xs text-muted-foreground">
                       {item.category}
                     </span>
                   ) : null}
                 </div>
-                {item.content ? (
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{item.content}</p>
+                {item.summary && item.summary !== item.title ? (
+                  <p className="line-clamp-2 text-xs text-muted-foreground">{item.summary}</p>
                 ) : null}
               </button>
             ))}
@@ -200,8 +205,17 @@ export function KnowledgePage() {
               <Input id="title" name="title" required defaultValue={editing?.title ?? ""} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="content">内容</Label>
-              <Textarea id="content" name="content" rows={6} defaultValue={editing?.content ?? ""} />
+              <Label htmlFor="question">面试问题</Label>
+              <Input
+                id="question"
+                name="question"
+                placeholder="留空则与标题相同"
+                defaultValue={editing && editing.question !== editing.title ? editing.question : ""}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="standard_answer">参考答案</Label>
+              <Textarea id="standard_answer" name="standard_answer" rows={6} defaultValue={editing?.standard_answer ?? ""} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
@@ -209,8 +223,13 @@ export function KnowledgePage() {
                 <Input id="category" name="category" defaultValue={editing?.category ?? ""} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="tech_tag">技术标签</Label>
-                <Input id="tech_tag" name="tech_tag" defaultValue={editing?.tech_tag ?? ""} />
+                <Label htmlFor="tech_tags">技术标签</Label>
+                <Input
+                  id="tech_tags"
+                  name="tech_tags"
+                  placeholder="逗号分隔"
+                  defaultValue={editing?.tech_tags.join("，") ?? ""}
+                />
               </div>
             </div>
             <DialogFooter>

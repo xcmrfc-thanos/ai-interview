@@ -15,7 +15,9 @@ import {
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { Select } from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
+import { useResumes } from "@/features/resumes";
 import { CardSkeleton } from "@/shared/ui/skeleton";
 import { toast } from "@/shared/ui/toast";
 import { errorMessage } from "@/shared/api";
@@ -26,6 +28,8 @@ export function PlanListPage() {
   const plansQuery = usePlans();
   const plans = plansQuery.data ?? [];
   const createPlan = useCreatePlan();
+  // 简历列表按上传时间倒序，默认关联最新一份（两个后端排序不同，这里统一按 id 倒序）
+  const resumes = [...(useResumes().data ?? [])].sort((a, b) => b.resume_id - a.resume_id);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -48,13 +52,18 @@ export function PlanListPage() {
         position_name: String(form.get("position_name") || "").trim(),
         job_description: String(form.get("job_description") || "").trim(),
         level: String(form.get("level") || "").trim() || undefined,
+        resume_id: Number(form.get("resume_id")) || undefined,
         tech_tags: String(form.get("tech_tags") || "")
           .split(/[,，]/)
           .map((t) => t.trim())
           .filter(Boolean),
       });
       setCreating(false);
-      toast.success(`已创建「${data.plan.company_name}」的计划，准备包生成中`);
+      toast.success(
+        data.plan.resume_id
+          ? `已创建「${data.plan.company_name}」的计划，准备包生成中`
+          : `已创建「${data.plan.company_name}」的计划；关联简历后即可生成准备包`,
+      );
     } catch (err) {
       const message = errorMessage(err, "创建失败，请稍后重试");
       setError(message);
@@ -122,7 +131,7 @@ export function PlanListPage() {
                     .map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground"
+                        className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
                       >
                         {tag}
                       </span>
@@ -159,6 +168,22 @@ export function PlanListPage() {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="job_description">JD *</Label>
               <Textarea id="job_description" name="job_description" required rows={5} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="resume_id">关联简历</Label>
+              <Select id="resume_id" name="resume_id" defaultValue={resumes[0]?.resume_id ?? ""} key={resumes[0]?.resume_id ?? "none"}>
+                {resumes.map((resume) => (
+                  <option key={resume.resume_id} value={resume.resume_id}>
+                    {resume.filename}
+                  </option>
+                ))}
+                <option value="">暂不关联</option>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {resumes.length
+                  ? "准备包、实时辅助与模拟面试都以这份简历为事实来源。"
+                  : "还没有简历：可先创建计划，上传简历后在计划详情里关联。"}
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">

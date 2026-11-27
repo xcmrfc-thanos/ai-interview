@@ -5,6 +5,8 @@ export type Plan = {
   plan_id: number;
   user_id?: number;
   resume_id?: number | null;
+  /** Flask 返回已关联简历的文件名（Java 不返回） */
+  resume_filename?: string | null;
   company_name: string;
   position_name: string;
   job_description: string;

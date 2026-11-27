@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/shared/ui/card";
 import { Progress } from "@/shared/ui/progress";
 import { ScoreRing } from "@/shared/ui/score-ring";
 import { Textarea } from "@/shared/ui/textarea";
-import { errorMessage } from "@/shared/api";
+import { ApiError, errorMessage } from "@/shared/api";
 import { useGenerateReview } from "@/features/reviews";
 import {
   type Evaluation,
@@ -78,7 +78,11 @@ export function MockInterviewPage() {
       setInterview(data.interview);
       setAnswer("");
     } catch (err) {
-      setError(errorMessage(err, "提交失败"));
+      // 评分服务暂不可用（503 + evaluation.retryable）：作答保留在输入框，提示直接重试
+      const retryable =
+        err instanceof ApiError &&
+        (err.body as { evaluation?: { retryable?: boolean } } | null)?.evaluation?.retryable === true;
+      setError(retryable ? "评分服务暂时不可用，作答已保留，请稍后重新提交" : errorMessage(err, "提交失败"));
     }
   }, [answer, answerMutation, interview]);
 

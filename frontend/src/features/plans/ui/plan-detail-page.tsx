@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Mic, MessagesSquare, RefreshCw, Check, ArrowLeft, Sparkles } from "lucide-react";
+import { Mic, MessagesSquare, RefreshCw, Check, ArrowLeft, Sparkles, FileText } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { PointList } from "@/shared/ui/point-list";
 import { Progress } from "@/shared/ui/progress";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { Select } from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
+import { useResumes } from "@/features/resumes";
 import { errorMessage } from "@/shared/api";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -24,6 +26,7 @@ import {
   usePlan,
   useRegenerateSection,
   useUpdatePack,
+  useUpdatePlan,
 } from "../api/plans";
 
 export function PlanDetailPage() {
@@ -136,6 +139,7 @@ export function PlanDetailPage() {
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">
+            {plan ? <ResumeLink plan={plan} /> : null}
             <div>
               <div className="text-xs font-medium text-muted-foreground">JD</div>
               <p className="mt-1 whitespace-pre-wrap leading-relaxed">{plan?.job_description}</p>
@@ -149,7 +153,7 @@ export function PlanDetailPage() {
             {plan && techTagsOf(plan).length ? (
               <div className="flex flex-wrap gap-1">
                 {techTagsOf(plan).map((tag) => (
-                  <span key={tag} className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground">
+                  <span key={tag} className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                     {tag}
                   </span>
                 ))}
@@ -168,8 +172,12 @@ export function PlanDetailPage() {
                   ? "准备包生成中…"
                   : "还没有准备包。"}
               </p>
+              {!plan.resume_id ? (
+                <p className="text-xs text-muted-foreground">准备包基于简历事实生成，请先在上方「关联简历」。</p>
+              ) : null}
               {plan.preparation_status !== "generating" ? (
                 <Button
+                  disabled={!plan.resume_id}
                   loading={generatePack.isPending}
                   onClick={async () => {
                     setActionError("");
@@ -245,6 +253,86 @@ export function PlanDetailPage() {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** 关联简历：准备包 / 实时辅助 / 模拟面试 / 简历优化都以计划关联的简历为事实来源。 */
+function ResumeLink({ plan }: { plan: Plan }) {
+  const resumes = [...(useResumes().data ?? [])].sort((a, b) => b.resume_id - a.resume_id);
+  const updatePlan = useUpdatePlan(plan.plan_id);
+  const linked = resumes.find((resume) => resume.resume_id === plan.resume_id);
+  const linkedName = plan.resume_filename ?? linked?.filename ?? (plan.resume_id ? `简历 #${plan.resume_id}` : "");
+  const [editing, setEditing] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [error, setError] = useState("");
+  const choice = selected || String(resumes.find((r) => r.resume_id !== plan.resume_id)?.resume_id ?? resumes[0]?.resume_id ?? "");
+
+  async function link() {
+    if (!choice) return;
+    setError("");
+    try {
+      await updatePlan.mutateAsync({ resume_id: Number(choice) });
+      setEditing(false);
+    } catch (err) {
+      setError(errorMessage(err, "关联失败，请稍后重试"));
+    }
+  }
+
+  if (plan.resume_id && !editing) {
+    return (
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="text-xs font-medium text-muted-foreground">关联简历</span>
+          <span className="truncate">{linkedName}</span>
+        </div>
+        {resumes.length > 1 ? (
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+            更换
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-warning-accent/40 bg-warning-soft p-3">
+      <div className="text-sm font-medium">{plan.resume_id ? "更换关联简历" : "尚未关联简历"}</div>
+      {resumes.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          还没有简历。
+          <Link to="/applicant/resumes" className="text-primary-text hover:underline">
+            去简历中心上传
+          </Link>
+          后回到这里关联。
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-48 flex-1">
+            <Select aria-label="选择简历" value={choice} onChange={(e) => setSelected(e.target.value)}>
+              {resumes.map((resume) => (
+                <option key={resume.resume_id} value={resume.resume_id}>
+                  {resume.filename}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button size="sm" loading={updatePlan.isPending} onClick={link}>
+            关联
+          </Button>
+          {editing ? (
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              取消
+            </Button>
+          ) : null}
+        </div>
+      )}
+      {error ? (
+        <p role="alert" className="text-xs text-destructive-text">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

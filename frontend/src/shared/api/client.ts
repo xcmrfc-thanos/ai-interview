@@ -8,9 +8,12 @@ export const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** 原始响应体（如模拟面试评分失败 503 时的 evaluation.retryable） */
+  body: unknown;
+  constructor(status: number, message: string, body: unknown = null) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -53,13 +56,15 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       data = null;
     }
   }
-  if (!res.ok) {
+  // 部分旧接口校验失败时仍回 200 + success:false：同样按失败处理，避免页面把失败当成功
+  const failed = data && typeof data === "object" && (data as { success?: unknown }).success === false;
+  if (!res.ok || failed) {
     let msg = `请求失败（${res.status}）`;
     if (data && typeof data === "object" && "message" in data) {
       const m = (data as { message: unknown }).message;
       if (typeof m === "string" && m) msg = m;
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.ok ? 400 : res.status, msg, data);
   }
   return data as T;
 }

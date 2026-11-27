@@ -4,7 +4,17 @@ import { PageHeader, StatusBadge } from "@/shared/ui/page-header";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent } from "@/shared/ui/card";
 import { errorMessage } from "@/shared/api";
-import { useResumes, useUploadResume } from "../api/resumes";
+import { type Resume, isResumeAnalyzing, useResumes, useUploadResume } from "../api/resumes";
+
+const ANALYSIS_BADGE: Record<string, { state: string; label: string }> = {
+  completed: { state: "confirmed", label: "已解析" },
+  failed: { state: "error", label: "解析失败" },
+};
+
+function analysisBadge(resume: Resume) {
+  if (isResumeAnalyzing(resume)) return { state: "generating", label: "解析中" };
+  return ANALYSIS_BADGE[resume.analysis_status] ?? { state: "idle", label: "未解析" };
+}
 
 // 简历中心：上传 → 异步解析/分析状态轮询 → 列表
 export function ResumeManagePage() {
@@ -78,31 +88,14 @@ export function ResumeManagePage() {
                     {r.analysis_error ? ` · ${r.analysis_error}` : ""}
                   </div>
                 </div>
-                {r.file_url ? (
+                {r.download_url ? (
                   <Button asChild size="sm" variant="ghost">
-                    <a href={r.file_url} target="_blank" rel="noreferrer">
+                    <a href={r.download_url} target="_blank" rel="noreferrer">
                       查看
                     </a>
                   </Button>
                 ) : null}
-                <StatusBadge
-                  state={
-                    r.analysis_status === "pending"
-                      ? "generating"
-                      : r.analysis_status === "failed"
-                        ? "error"
-                        : r.analysis_status === "completed"
-                          ? "confirmed"
-                          : (r.analysis_status ?? "idle")
-                  }
-                  label={
-                    r.analysis_status === "pending"
-                      ? "解析中"
-                      : r.analysis_status === "completed"
-                        ? "已解析"
-                        : r.analysis_status ?? "未知"
-                  }
-                />
+                <StatusBadge {...analysisBadge(r)} />
               </div>
             ))}
           </div>

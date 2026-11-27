@@ -8,12 +8,15 @@ export type CreatePlanBody = {
   job_description: string
   level?: string
   tech_tags: string[]
+  /** 关联的简历：准备包 / 实时辅助 / 模拟面试 / 简历优化都以它为事实来源 */
+  resume_id?: number
 }
 
 export const plansApi = {
   list: () => api.get<{ plans: Plan[] }>("/api/interview-plans"),
   get: (id: number) => api.get<{ plan: Plan }>(`/api/interview-plans/${id}`),
   create: (body: CreatePlanBody) => api.post<{ plan: Plan; next_action?: string }>("/api/interview-plans", body),
+  update: (id: number, changes: Partial<CreatePlanBody>) => api.patch<{ plan: Plan }>(`/api/interview-plans/${id}`, changes),
   generatePack: (id: number) => api.post(`/api/interview-plans/${id}/preparation`),
   regenerateSection: (id: number, packId: number, field: PackSectionKey) =>
     api.post(`/api/interview-plans/${id}/preparation/${packId}/sections/${field}/regenerate`),
@@ -46,6 +49,10 @@ export const usePlan = (id: number | null) =>
   })
 
 export const useCreatePlan = () => useInvalidatingMutation(plansApi.create, planKeys.all)
+
+/** 修改计划字段（如补关联简历）；成功后计划列表与详情一起失效重拉。 */
+export const useUpdatePlan = (id: number) =>
+  useInvalidatingMutation((changes: Partial<CreatePlanBody>) => plansApi.update(id, changes), planKeys.all)
 
 export const useGeneratePack = (id: number) =>
   useInvalidatingMutation(() => plansApi.generatePack(id), planKeys.all)
