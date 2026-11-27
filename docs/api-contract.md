@@ -1,7 +1,7 @@
 # API 契约（唯一事实源）
 
 - 版本：1.0.0（2026-09-05 冻结）
-- 适用：`web/` 前端（唯一消费者）与两个后端实现（Java `backends/interview-server`、Python Flask `backends/flask/app.py`）
+- 适用：`frontend/` 前端（唯一消费者）与两个后端实现（Java `backends/interview-server`、Python Flask `backends/flask/app.py`）
 - 规则：**任何接口变更先改本文档，再改实现**。新增字段向后兼容；实现差异必须登记在「§8 实现差异」。
 - 基线决策：
   - REST 统一 `/api` 前缀；页面路由由前端 SPA 承担，后端只做静态托管 + SPA fallback。
@@ -189,5 +189,5 @@
 | D6 | REST 补齐 | Java 缺准备包 PATCH/regenerate、knowledge import/rebuild-index、resume-optimize 单条 confirm、/api/health、/api/resumes 别名、logout JSON | 已全部补齐；另 register/login JSON body、/api/check_role 已就绪 | 已完成(P4) |
 | D7 | 认证载体 | Java `ai_session` 内存 session；Flask 签名 cookie session | 属实现细节，行为对齐契约即可；不强制统一存储 | 长期共存 |
 | D8 | 遗留接口 | Python 企业端(job/application/company/score-weight/avatar chat 等)与老 Socket.IO 面试 | 不入契约、前端不调用；企业路由/模板 P5 已归档，残留统计接口与老 Socket.IO 通道 2026-11-27 移除；企业模型与表按 spec 保留（见 `docs/archive/legacy-company/README.md`） | 已完成 |
-| D9 | SPA 托管开关 | Java=`WEB_DIST_DIR`（start.ps1 默认指向 `web/dist`）存在即托管；Python=默认托管 `web/dist`，`SPA_ENABLED=0` 关闭 | 旧页面已于 P5 删除，两后端默认托管 SPA | 已完成 |
+| D9 | SPA 托管开关 | Java=`WEB_DIST_DIR`（start.ps1 默认指向 `frontend/dist`）存在即托管；Python=默认托管 `frontend/dist`，`SPA_ENABLED=0` 关闭 | 旧页面已于 P5 删除，两后端默认托管 SPA | 已完成 |
 | D10 | 区块重生成语义 | 契约原文 `{field, preparation}`；实现为整包异步重生成 | 契约已修订为 `{field, status:"generating", next_action}`；新包落库前旧包可用 | 已对齐 |

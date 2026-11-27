@@ -6,8 +6,8 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│                  浏览器客户端（web/ 前端工程）                     │
-│   React 19 + Vite + Tailwind v4 + shadcn/ui（产物 web/dist，     │
+│                浏览器客户端（frontend/ 前端工程）                  │
+│   React 19 + Vite + Tailwind v4 + shadcn/ui（产物 frontend/dist，│
 │   由双后端托管；采集 AudioWorklet PCM16 / 16kHz / mono）          │
 └──────────────┬──────────────────────────────┬───────────────────┘
                │ HTTP（页面/REST，契约见       │ WebSocket /ws/copilot
@@ -39,7 +39,7 @@
 │  ├─ WS 在线 ASR（协议兼容）   │  │ └─ 仅 WS ASR，无业务          │
 │  ├─ LLM 流式回答（feat-ai）   │  └───────────────────────────────┘
 │  ├─ 登录/注册 + 求职者工作台  │
-│  │   （web/dist React SPA 托管）│
+│  │   （frontend/dist SPA 托管）│
 │  └─ MyBatis + SQLite 独立库  │
 │  ASR 后端：ASR_BACKEND       │
 │    builtin=进程内 mica-voice │
@@ -66,7 +66,7 @@
 | 入口 | 技术 | 端口 | 定位 |
 |---|---|---|---|
 | **A. Flask 主应用** | Python 3.12 + Flask + SQLAlchemy + flask-sock（裸 WS） | 18081（SERVER_PORT 可调） | 个人求职者产品主体；进程内 ASR 就绪时**单进程即可完整运行** |
-| **B. interview-server** | Java 8 + Feat + mica-voice-core + MyBatis/SQLite + web/ React SPA | 18081 | 独立单进程 Java 版（含登录、工作台、LLM 流式回答）；亦可仅作 Flask 的 WS ASR 网关 |
+| **B. interview-server** | Java 8 + Feat + mica-voice-core + MyBatis/SQLite + frontend/ React SPA | 18081 | 独立单进程 Java 版（含登录、工作台、LLM 流式回答）；亦可仅作 Flask 的 WS ASR 网关 |
 | **C. mica-voice-gateway** | Java 8 + Spring Boot 2.7 + mica-voice-spring-boot-starter | 18080 | 旧网关，仅 WS ASR；已被 B 取代，保留作纯解码网关（A/B 的 gateway 模式可指向它） |
 
 入口 B（:18081）与 C（:18080）端口不同、可并存；Python 侧通过 `MICA_VOICE_ASR_URL` 无差别对接 B 或 C（协议 100% 兼容）。
@@ -195,7 +195,7 @@ pause / finish / close`），`MicaVoiceProvider` 与上层零改动。
 ## 目录速查
 
 ```text
-web/                           React 19 前端工程（构建产物 web/dist 由双后端托管）
+frontend/                      React 19 前端工程（构建产物 frontend/dist 由后端托管）
 backends/flask/                入口 A（Python Flask）
   app.py                       启动与装配（SPA 托管、裸 WS 注册）
   routes/                      REST 路由（契约 docs/api-contract.md）

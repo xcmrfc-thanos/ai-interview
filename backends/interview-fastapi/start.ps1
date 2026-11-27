@@ -5,7 +5,7 @@ $projectRoot = Split-Path (Split-Path $root -Parent) -Parent
 # 默认端口避开 Java interview-server(18081)
 $env:SERVER_PORT = if ($env:SERVER_PORT) { $env:SERVER_PORT } else { "18082" }
 $env:SERVER_HOST = if ($env:SERVER_HOST) { $env:SERVER_HOST } else { "127.0.0.1" }
-$env:WEB_DIST_DIR = if ($env:WEB_DIST_DIR) { $env:WEB_DIST_DIR } else { (Join-Path $projectRoot "web/dist").Replace("\", "/") }
+$env:WEB_DIST_DIR = if ($env:WEB_DIST_DIR) { $env:WEB_DIST_DIR } else { (Join-Path $projectRoot "frontend/dist").Replace("\", "/") }
 $env:AI_INTERVIEW_DATABASE_URL = if ($env:AI_INTERVIEW_DATABASE_URL) { $env:AI_INTERVIEW_DATABASE_URL } else { (Join-Path $projectRoot "instance/ai_interview_local.db").Replace("\", "/") }
 
 $envFile = Join-Path $projectRoot ".env"

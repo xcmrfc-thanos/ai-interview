@@ -47,7 +47,7 @@ public class InterviewServerApplication {
                                java.util.concurrent.CompletableFuture<Void> future) throws Throwable {
                 String uri = request.getRequestURI();
                 if (uri.startsWith("/assets/")) {
-                    // web/dist 构建产物（classpath:static/app）
+                    // frontend/dist 构建产物（classpath:static/app）
                     com.aiinterview.server.web.SpaSupport.serveAsset(request, request.getResponse());
                     future.complete(null);
                     return;

@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     def spa_dist(self) -> Path:
         if self.web_dist_dir:
             return Path(self.web_dist_dir)
-        return _project_root() / "web" / "dist"
+        return _project_root() / "frontend" / "dist"
 
     @property
     def upload_dir(self) -> Path:

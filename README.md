@@ -67,7 +67,7 @@
 
 | 组件 | 技术栈 | 职责 | 端口 |
 |---|---|---|---|
-| web/ 前端 | React 19 · Vite · TS · Tailwind v4 | SPA 页面 + AudioWorklet 采集，产物 `web/dist` | —（由后端托管）|
+| frontend/ 前端 | React 19 · Vite · TS · Tailwind v4 | SPA 页面 + AudioWorklet 采集，产物 `frontend/dist` | —（由后端托管）|
 | Python 后端 | Flask 3.1 · flask-sock · SQLAlchemy · sherpa-onnx | 页面/REST/WS 全量契约 + 进程内 ASR | 18081 |
 | Java 后端 | interview-server（feat 框架）| 同一份契约的第二实现，共享同一 SQLite | 18081 |
 | mica-voice-gateway | Java · sherpa-onnx | ASR 解码特化服务（实时面试判停策略） | 18080 |
@@ -76,7 +76,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| `web/` | React 前端工程（唯一前端；构建产物 `web/dist/` 不入库，由后端托管） |
+| `frontend/` | React 前端工程（唯一前端；构建产物 `frontend/dist/` 不入库，由后端托管） |
 | `backends/flask/` | Python 后端（入口 `app.py`，18081）：`routes/` `services/` `models/` `utils/` `tests/` |
 | `backends/interview-server/` | Java 主程（`start.ps1` 一键构建启动，`mvn test` 全量测试，18081） |
 | `backends/interview-fastapi/` | FastAPI 并行后端骨架（`start.ps1`，18082） |
@@ -106,8 +106,8 @@
 py -3 -m pip install -r backends/flask/requirements.txt
 # 2. 配置：复制模板并填入 LLM_API_KEY（必填），其余按需
 cp .env.example .env
-# 3. 构建前端（已有 web/dist 可跳过）
-cd web && npm install && npm run build && cd ..
+# 3. 构建前端（已有 frontend/dist 可跳过）
+cd frontend && npm install && npm run build && cd ..
 # 4. 启动（18081，任意目录启动均可）
 py -3 backends/flask/app.py
 # 5. 浏览器访问 http://127.0.0.1:18081 注册/登录
@@ -140,7 +140,7 @@ cd backends/interview-server ; mvn test # 91 tests
 | 18080 | mica-voice-gateway | ASR 解码，后端内部依赖，前端永不直连 |
 | 5173 | vite dev | 前端开发模式，代理 → 18081 |
 
-部署形态：`npm run build` → `web/dist` 同源相对路径 → nginx 反代 `/api` `/ws` `/uploads` 到 18081（现成配置见 [web/README.md](web/README.md)）。跨域直连方案（`VITE_API_BASE` + `CORS_ORIGINS`）已支持但浏览器会丢会话 Cookie——**Cookie 会话请走反代**。
+部署形态：`npm run build` → `frontend/dist` 同源相对路径 → nginx 反代 `/api` `/ws` `/uploads` 到 18081（现成配置见 [frontend/README.md](frontend/README.md)）。跨域直连方案（`VITE_API_BASE` + `CORS_ORIGINS`）已支持但浏览器会丢会话 Cookie——**Cookie 会话请走反代**。
 
 ## 🤖 模型配置（设置页加密存储）
 
@@ -166,7 +166,7 @@ cd backends/interview-server ; mvn test # 91 tests
 | `APP_SECRET_KEY` | 随机（重启失效） | 会话签名 + 配置加密派生源，**生产必配** |
 | `CONFIG_ENCRYPTION_KEY` | 回退 `APP_SECRET_KEY` | 模型配置加密专用密钥 |
 | `ASR_BACKEND` | `auto` | `builtin`（进程内）/ `gateway`（18080）/ `auto` |
-| `SPA_ENABLED` | 开 | 默认托管 `web/dist`；`0` = 只提供 API/WS（前后端分离部署） |
+| `SPA_ENABLED` | 开 | 默认托管 `frontend/dist`；`0` = 只提供 API/WS（前后端分离部署） |
 | `SERVER_PORT` `SERVER_HOST` | 18081 / 127.0.0.1 | py 入口；java 用同名变量 |
 | `CORS_ORIGINS` | 关 | 跨域白名单（走反代时不需要） |
 | `SHERPA_ENDPOINT_SILENCE` | 1.2 | builtin ASR 静音判停秒数 |
@@ -177,7 +177,7 @@ cd backends/interview-server ; mvn test # 91 tests
 py -3 -m pytest backends/flask -q            # Python：118 passed
 cd backends/interview-fastapi && py -3 -m pytest -q   # FastAPI：15 passed
 cd backends/interview-server && mvn test     # Java：91 tests，BUILD SUCCESS
-cd web && npm run build                      # 前端构建
+cd frontend && npm run build                      # 前端构建
 py -3 -m pip_audit -r backends/flask/requirements.txt --no-deps   # 依赖通告：0
 ```
 
@@ -191,7 +191,7 @@ E2E 已实测：SPA 托管、登录会话、业务 API、WS 鉴权/归属校验�
 | [docs/api-contract.md](docs/api-contract.md) | REST + WS 契约（双后端唯一事实源） |
 | [README_PLAN.md](README_PLAN.md) | 迭代计划与验收记录 |
 | [docs/web-ui-optimization-plan.md](docs/web-ui-optimization-plan.md) | UI 商业化改造计划与验收 |
-| [web/README.md](web/README.md) | 前端工程说明 + nginx 反代配置 |
+| [frontend/README.md](frontend/README.md) | 前端工程说明 + nginx 反代配置 |
 
 ## ⚠️ 业务边界与免责声明
 

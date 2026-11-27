@@ -58,7 +58,7 @@ def test_interview_mode_pages_use_standalone_layout_and_hide_app_sidebar():
     client = application.app.test_client()
     login(client)
 
-    # 页面已迁移至 web/ SPA：服务端回落 dist/index.html，专注布局由前端路由接管
+    # 页面已迁移至 frontend/ SPA：服务端回落 dist/index.html，专注布局由前端路由接管
     for path in ("/applicant/copilot", "/applicant/mock-interview"):
         response = client.get(path)
         assert response.status_code == 200, path

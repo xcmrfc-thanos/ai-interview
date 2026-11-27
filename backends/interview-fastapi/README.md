@@ -30,7 +30,7 @@ powershell -File backends/interview-fastapi/start.ps1
 | `SERVER_PORT` | `18082` | 监听端口（避开 Java `18081`） |
 | `SERVER_HOST` | `127.0.0.1` | 监听地址 |
 | `AI_INTERVIEW_DATABASE_URL` | `instance/ai_interview_local.db` | 业务库路径（后续接入） |
-| `WEB_DIST_DIR` | `web/dist` | SPA 产物（后续静态托管） |
+| `WEB_DIST_DIR` | `frontend/dist` | SPA 产物（后续静态托管） |
 | `CORS_ORIGINS` | 空 | 逗号分隔；未配置则不开跨域 |
 | `LLM_API_KEY` 等 | 同 Java / Flask | 从仓库根 `.env` 自动加载 |
 

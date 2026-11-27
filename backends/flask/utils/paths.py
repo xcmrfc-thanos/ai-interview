@@ -1,6 +1,6 @@
 """仓库级路径：Flask 代码在 backends/flask/，共享资源在仓库根。
 
-仓库根存放各后端共用的 .env、instance/（SQLite 运行库）、uploads/、web/dist、
+仓库根存放各后端共用的 .env、instance/（SQLite 运行库）、uploads/、frontend/dist、
 third_party/（ASR 模型）、data/、docs/。配置里的相对路径一律相对仓库根解析，
 与进程工作目录无关（与 Java AppConfig.resolveProjectPath 语义一致）。
 """

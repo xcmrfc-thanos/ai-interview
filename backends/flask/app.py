@@ -16,7 +16,7 @@ from utils.auth_security import applicant_required
 import json
 
 load_project_env()
-# 无 static/ 目录：页面与静态资源统一由 web/dist 提供
+# 无 static/ 目录：页面与静态资源统一由 frontend/dist 提供
 # instance_path 固定为仓库根 instance/：相对 sqlite URL 与 Java/FastAPI 共用同一个运行库
 app = Flask(__name__, static_folder=None, instance_path=str(PROJECT_ROOT / "instance"))
 # 未配置 APP_SECRET_KEY 时使用随机密钥，避免可预测的会话签名导致伪造登录。
@@ -61,16 +61,16 @@ _cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if 
 if _cors_origins:
     flask_cors_ext(app, origins=_cors_origins, supports_credentials=True)
 
-# ---- web/dist SPA 前端（页面统一由前端工程提供，服务端仅保留 API/WS） ----
-_WEB_DIST = PROJECT_ROOT / "web" / "dist"
+# ---- frontend/dist SPA 前端（页面统一由前端工程提供，服务端仅保留 API/WS） ----
+_WEB_DIST = PROJECT_ROOT / "frontend" / "dist"
 _WEB_INDEX = _WEB_DIST / "index.html"
 
 
 def _spa_index():
-    """已迁移页面回落 web/dist/index.html，由 SPA 客户端路由接管。"""
+    """已迁移页面回落 frontend/dist/index.html，由 SPA 客户端路由接管。"""
     if _WEB_INDEX.exists():
         return send_file(_WEB_INDEX, mimetype="text/html")
-    return "页面已迁移至前端工程（web/），请先构建：cd web && pnpm build", 404
+    return "页面已迁移至前端工程（frontend/），请先构建：cd frontend && pnpm build", 404
 
 # 初始化 SQLAlchemy
 db.init_app(app)  # 确保db实例绑定到app
@@ -270,7 +270,7 @@ from utils.copilot_ws import register_copilot_ws
 
 register_copilot_ws(app)
 
-# ---- web/dist SPA 托管（契约 §8 D9：默认启用；SPA_ENABLED=0 关闭，用于前后端分离部署） ----
+# ---- frontend/dist SPA 托管（契约 §8 D9：默认启用；SPA_ENABLED=0 关闭，用于前后端分离部署） ----
 # _WEB_DIST/_WEB_INDEX 已在文件头部定义，此处只读环境开关
 def spa_enabled(value):
     return str(value).strip().lower() not in {"0", "false", "off", "no"}
@@ -282,7 +282,7 @@ _SPA_PREFIXES = ("/applicant", "/login", "/register")
 
 
 class _SpaFallbackMiddleware:
-    """web/dist 存在时：/assets/* 服务构建产物，页面路径回落 index.html。"""
+    """frontend/dist 存在时：/assets/* 服务构建产物，页面路径回落 index.html。"""
 
     def __init__(self, wsgi):
         self.wsgi = wsgi
@@ -323,7 +323,7 @@ if _SPA_ENABLED and _WEB_INDEX.exists():
     app.wsgi_app = _SpaFallbackMiddleware(app.wsgi_app)
     print(f"SPA 托管已启用：{_WEB_DIST}")
 else:
-    print("SPA 托管未启用（SPA_ENABLED=0 或 web/dist 未构建：cd web && pnpm build），仅提供 API/WS。")
+    print("SPA 托管未启用（SPA_ENABLED=0 或 frontend/dist 未构建：cd frontend && pnpm build），仅提供 API/WS。")
 
 if __name__ == '__main__':
     # 统一入口端口：SERVER_PORT 控制（.env 默认 18081，与前端代理/文档一致）

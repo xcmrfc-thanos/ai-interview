@@ -43,13 +43,13 @@
 
 | Java 版模块 | 移植目标 | 说明 |
 |---|---|---|
-| `static/js/audio/pcm16-worklet.js` | `web/src/features/copilot/audio/pcm16-worklet.js` | 音频线程重采样 + 100ms PCM16 分帧，原样复用 |
-| `static/js/audio/pcm-stream-recorder.js` | `web/src/features/copilot/audio/pcm-stream-recorder.ts` | 双轨采集（麦克风 + getDisplayMedia） |
-| `static/js/copilot-conn-state.js` | `web/src/features/copilot/conn-state.ts` | 状态常量 + status kind 映射 |
-| `static/js/realtime/transcript-buffer.js` | `web/src/features/copilot/realtime/transcript-buffer.ts` | partial rAF 合并 ≤10Hz，turn/seq 丢弃 |
-| `static/js/realtime/answer-buffer.js` | `web/src/features/copilot/realtime/answer-buffer.ts` | delta rAF 合并 ≤20Hz |
-| `static/js/realtime/feed-scroll.js` | `web/src/features/copilot/realtime/feed-scroll.ts` | ≤48px 跟随 + 新消息浮层 |
-| `static/js/copilot-session.js`（WS/背压/生命周期） | `web/src/features/copilot/use-copilot-session.ts` + `ws-transport.ts` | 契约 §6 裸 WS + v2 帧 + bufferedAmount 500ms 背压 + 恢复 |
+| `static/js/audio/pcm16-worklet.js` | `frontend/src/features/copilot/audio/pcm16-worklet.js` | 音频线程重采样 + 100ms PCM16 分帧，原样复用 |
+| `static/js/audio/pcm-stream-recorder.js` | `frontend/src/features/copilot/audio/pcm-stream-recorder.ts` | 双轨采集（麦克风 + getDisplayMedia） |
+| `static/js/copilot-conn-state.js` | `frontend/src/features/copilot/conn-state.ts` | 状态常量 + status kind 映射 |
+| `static/js/realtime/transcript-buffer.js` | `frontend/src/features/copilot/realtime/transcript-buffer.ts` | partial rAF 合并 ≤10Hz，turn/seq 丢弃 |
+| `static/js/realtime/answer-buffer.js` | `frontend/src/features/copilot/realtime/answer-buffer.ts` | delta rAF 合并 ≤20Hz |
+| `static/js/realtime/feed-scroll.js` | `frontend/src/features/copilot/realtime/feed-scroll.ts` | ≤48px 跟随 + 新消息浮层 |
+| `static/js/copilot-session.js`（WS/背压/生命周期） | `frontend/src/features/copilot/use-copilot-session.ts` + `ws-transport.ts` | 契约 §6 裸 WS + v2 帧 + bufferedAmount 500ms 背压 + 恢复 |
 
 ## 事实边界约束（生成类页面通用）
 

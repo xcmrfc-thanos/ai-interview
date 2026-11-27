@@ -18,7 +18,7 @@ React 19 + Vite + Tailwind v4。前端是独立工程：开发在 5173，打包�
 ```nginx
 server {
     listen 80;
-    root /opt/ai-interview/web/dist;
+    root /opt/ai-interview/frontend/dist;
     index index.html;
 
     location /api/ {

@@ -66,14 +66,14 @@
   <rect x="120" y="376" width="660" height="250" rx="10" fill="#0D1619" stroke="url(#gPy)" stroke-width="2"/>
   <text x="450" y="416" text-anchor="middle" font-size="23" font-weight="700" fill="#34D399">A · Python Flask（app.py）</text>
   <text x="450" y="452" text-anchor="middle" font-size="15" fill="#94A3AE">routes/ REST ｜ utils/copilot_ws 裸 WS ｜ services/ 领域层</text>
-  <text x="450" y="480" text-anchor="middle" font-size="15" fill="#94A3AE">SPA 托管中间件（web/dist）｜ CORS 可选</text>
+  <text x="450" y="480" text-anchor="middle" font-size="15" fill="#94A3AE">SPA 托管中间件（frontend/dist）｜ CORS 可选</text>
   <text x="450" y="508" text-anchor="middle" font-size="15" fill="#94A3AE">模型配置 GET/PUT（Fernet 加密落库）</text>
   <text x="450" y="536" text-anchor="middle" font-size="15" fill="#94A3AE">ASR_BACKEND = builtin / gateway / auto</text>
   <text x="450" y="588" text-anchor="middle" font-size="14" fill="#647480">pytest 120 全绿</text>
   <rect x="820" y="376" width="660" height="250" rx="10" fill="#0D1619" stroke="url(#gJava)" stroke-width="2"/>
   <text x="1150" y="416" text-anchor="middle" font-size="23" font-weight="700" fill="#FBBF24">B · Java interview-server</text>
   <text x="1150" y="452" text-anchor="middle" font-size="15" fill="#94A3AE">web/ 路由（feat 框架）｜ copilot/ 会话运行时</text>
-  <text x="1150" y="480" text-anchor="middle" font-size="15" fill="#94A3AE">同一契约第二实现 ｜ WEB_DIST_DIR 直读 web/dist</text>
+  <text x="1150" y="480" text-anchor="middle" font-size="15" fill="#94A3AE">同一契约第二实现 ｜ WEB_DIST_DIR 直读 frontend/dist</text>
   <text x="1150" y="508" text-anchor="middle" font-size="15" fill="#94A3AE">SettingsRoutes 模型配置（FernetBox 加密）</text>
   <text x="1150" y="536" text-anchor="middle" font-size="15" fill="#94A3AE">共享同一 instance/ SQLite 与 .env</text>
   <text x="1150" y="588" text-anchor="middle" font-size="14" fill="#647480">mvn test 91 全绿</text>

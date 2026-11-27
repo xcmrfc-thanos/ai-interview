@@ -10,10 +10,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * web/dist SPA 托管：运行时直接读取文件系统上的前端构建产物（目录解析顺序见
+ * frontend/dist SPA 托管：运行时直接读取文件系统上的前端构建产物（目录解析顺序见
  * {@link #resolveDistDir()}），页面路由回落到 index.html（客户端路由接管），
  * /assets/* 由本类直接服务。产物不存在时页面路由返回 404
- * （请先在 web/ 执行 pnpm build）。
+ * （请先在 frontend/ 执行 pnpm build）。
  *
  * 产物不进源码树、不进 target/，打包 JS 的扫描误报不会回流。
  */
@@ -62,7 +62,7 @@ public final class SpaSupport {
             if (base == null) {
                 continue;
             }
-            Path candidate = base.resolve("web").resolve("dist").normalize();
+            Path candidate = base.resolve("frontend").resolve("dist").normalize();
             if (Files.isRegularFile(candidate.resolve("index.html"))) {
                 return candidate;
             }
@@ -78,7 +78,7 @@ public final class SpaSupport {
         return distDir;
     }
 
-    /** SPA 产物是否已部署（web/dist/index.html 存在）。 */
+    /** SPA 产物是否已部署（frontend/dist/index.html 存在）。 */
     public static boolean available() {
         return distDir() != null;
     }

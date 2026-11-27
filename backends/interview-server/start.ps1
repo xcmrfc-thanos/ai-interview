@@ -4,8 +4,8 @@ $projectRoot = Split-Path (Split-Path $root -Parent) -Parent
 
 # Model dir: default third_party/mica-voice/models (overridable via env)
 $env:MICA_VOICE_MODELS_DIR = if ($env:MICA_VOICE_MODELS_DIR) { $env:MICA_VOICE_MODELS_DIR } else { (Join-Path $projectRoot "third_party/mica-voice/models").Replace("\", "/") }
-# 前端 SPA 产物：web/ 构建输出（运行时直接读文件系统，不进源码树）
-$env:WEB_DIST_DIR = if ($env:WEB_DIST_DIR) { $env:WEB_DIST_DIR } else { (Join-Path $projectRoot "web/dist").Replace("\", "/") }
+# 前端 SPA 产物：frontend/ 构建输出（运行时直接读文件系统，不进源码树）
+$env:WEB_DIST_DIR = if ($env:WEB_DIST_DIR) { $env:WEB_DIST_DIR } else { (Join-Path $projectRoot "frontend/dist").Replace("\", "/") }
 $env:SERVER_PORT = if ($env:SERVER_PORT) { $env:SERVER_PORT } else { "18081" }
 $env:SERVER_HOST = if ($env:SERVER_HOST) { $env:SERVER_HOST } else { "127.0.0.1" }
 # 业务数据库：复用项目根 instance/ai_interview_local.db（22 表含真实数据）

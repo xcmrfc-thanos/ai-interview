@@ -29,7 +29,7 @@ temp/
 *.log
 test-results/
 
-# ============ 构建产物（web/dist、static/dist、java target 等，任意层级）============
+# ============ 构建产物（frontend/dist、java target 等，任意层级）============
 node_modules/
 dist/
 target/

@@ -2,7 +2,7 @@ package com.aiinterview.server.web;
 
 import tech.smartboot.feat.router.Router;
 
-/** 页面路由：已迁移页面统一回落 web/dist 的 SPA 入口（客户端路由接管）。 */
+/** 页面路由：已迁移页面统一回落 frontend/dist 的 SPA 入口（客户端路由接管）。 */
 public final class PageRoutes {
 
     private PageRoutes() {
