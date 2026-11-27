@@ -23,5 +23,14 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // 功能切片的入口是 features/<名>/index.ts，按功能名命名 chunk，便于排查体积
+        chunkFileNames: (chunk) => {
+          const match = chunk.facadeModuleId?.match(/features\/([^/]+)\/index\.ts$/)
+          return `assets/${match ? match[1] : "[name]"}-[hash].js`
+        },
+      },
+    },
   },
 });

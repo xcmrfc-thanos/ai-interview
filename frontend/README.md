@@ -1,6 +1,29 @@
-# web 前端
+# frontend 前端工程
 
 React 19 + Vite + Tailwind v4。前端是独立工程：开发在 5173，打包产物 `dist/` 交给 nginx（或后端托管）。
+
+## 目录架构（app → features → shared，参照 OpenModel frontend-console）
+
+```text
+src/
+├── main.tsx
+├── app/                 只放壳层：入口、路由、守卫、布局、全局样式；不写业务请求与业务状态
+│   ├── app.tsx
+│   ├── router/          route-manifest.tsx = 路由 / 侧栏导航 / 页面标题的唯一事实来源
+│   ├── guards/          RequireApplicant
+│   ├── layout/          应用壳（侧栏）
+│   └── styles/          index.css（设计 token 唯一来源）
+├── features/<领域>/     业务切片：api/ 请求与查询 hook · model/ 状态 · ui/ 组件与 *-page.tsx · lib/ 领域工具
+│   └── index.ts         唯一对外入口
+└── shared/              与业务无关：ui/ 组件库 · api/ 请求客户端 · lib/ · hooks/
+```
+
+依赖方向只能是 `app → features → shared`：
+
+- `shared` 不得依赖 `features` / `app`；`features` 不得依赖 `app`；
+- 跨功能只能经对方 `index.ts` 导入，同一功能内部用相对路径；
+- 没有顶层 `pages/`：页面是功能的 `ui/*-page.tsx`，由路由清单按命名导出懒加载；
+- 路径别名只有 `@/app/*`、`@/features/*`、`@/shared/*`。
 
 ## 端口架构（统一约定）
 
