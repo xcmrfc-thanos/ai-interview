@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "lint": "biome lint .",
+    "check": "tsc -b --noEmit && biome lint ."
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
@@ -26,6 +28,7 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.3.14",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^26.4.1",
     "@types/react": "^19.0.8",

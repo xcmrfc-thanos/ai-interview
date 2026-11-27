@@ -12,7 +12,9 @@ let items: ToastItem[] = [];
 let seq = 0;
 
 function emit() {
-  listeners.forEach((listener) => listener([...items]));
+  listeners.forEach((listener) => {
+    listener([...items]);
+  });
 }
 
 function dismiss(id: number) {
@@ -55,6 +57,7 @@ export function Toaster() {
   }, []);
   if (list.length === 0) return null;
   return (
+    // biome-ignore lint/a11y/useSemanticElements: 通知容器是 live region，role=status 是正确语义；<output> 语义是表单计算结果
     <div
       className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2"
       role="status"

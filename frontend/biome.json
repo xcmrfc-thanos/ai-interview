@@ -1,0 +1,103 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.3.14/schema.json",
+  "files": { "includes": ["src/**", "!!dist"] },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "suspicious": { "noArrayIndexKey": "off" },
+      "style": { "noNonNullAssertion": "off" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/app/styles/**/*.css"],
+      "linter": { "rules": { "complexity": { "noImportantStyles": "off" } } }
+    },
+    {
+      "includes": ["src/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/pages", "@/pages/**", "@/components", "@/components/**", "@/lib", "@/lib/**", "@/stores", "@/stores/**", "@/hooks", "@/hooks/**"],
+                    "message": "旧目录已撤销：请使用 app / features / shared 三层。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/features/**/api/**", "@/features/**/model/**", "@/features/**/ui/**", "@/features/**/lib/**"],
+                    "message": "app 层只能经功能的 index.ts 导入。"
+                  },
+                  {
+                    "group": ["@/shared/api", "@/shared/api/**"],
+                    "message": "app 层不直接发请求：组合功能切片，而不是调用共享请求客户端。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  { "group": ["@/app", "@/app/**"], "message": "features 不得依赖上游的 app 层。" },
+                  {
+                    "group": ["@/features/**/api", "@/features/**/api/**", "@/features/**/model", "@/features/**/model/**", "@/features/**/ui", "@/features/**/ui/**", "@/features/**/lib", "@/features/**/lib/**"],
+                    "message": "跨功能只能经对方的 index.ts 导入；同一功能内部用相对路径。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/shared/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  { "group": ["@/app", "@/app/**", "@/features", "@/features/**"], "message": "shared 必须与业务无关，不得依赖 app / features。" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

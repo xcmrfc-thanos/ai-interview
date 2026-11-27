@@ -37,7 +37,9 @@ export function setThemePreference(next: ThemePreference) {
     // 忽略
   }
   apply(next)
-  listeners.forEach((notify) => notify())
+  listeners.forEach((notify) => {
+    notify()
+  })
 }
 
 function subscribe(notify: () => void) {

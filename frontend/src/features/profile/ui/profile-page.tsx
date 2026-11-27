@@ -29,6 +29,7 @@ export function ProfilePage() {
   const previewUrlRef = useRef<string | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 只在卸载时清理一次；releaseRecording 只读写 ref
   useEffect(() => {
     // 卸载时释放录音资源与 Object URL（对齐 U5 资源清理）
     return () => {
@@ -38,7 +39,6 @@ export function ProfilePage() {
         previewUrlRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function releaseRecording() {
@@ -47,7 +47,9 @@ export function ProfilePage() {
       timerRef.current = null;
     }
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current.getTracks().forEach((t) => {
+        t.stop();
+      });
       streamRef.current = null;
     }
     recorderRef.current = null;
@@ -129,9 +131,9 @@ export function ProfilePage() {
   }
 
   // 录满时长上限自动停止（副作用不放在 setState updater 里，StrictMode 下 updater 会被调用两次）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 只应在计时 / 录制状态变化时判断；stopRecording 每次渲染重建，列入会导致每帧重跑
   useEffect(() => {
     if (recording && elapsed >= MAX_RECORD_SECONDS) stopRecording();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recording, elapsed]);
 
   return (
@@ -217,6 +219,7 @@ export function ProfilePage() {
               </div>
             ) : null}
             {voice?.audio_url ? (
+              // biome-ignore lint/a11y/useMediaCaption: 隐藏播放器只回放用户本人录制的声纹样本，没有需要字幕的内容
               <audio ref={audioElRef} src={voice.audio_url} className="hidden" preload="none" />
             ) : null}
           </CardContent>

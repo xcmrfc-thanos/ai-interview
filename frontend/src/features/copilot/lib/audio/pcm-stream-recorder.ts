@@ -137,7 +137,9 @@ export class PcmStreamRecorder {
       this.context = null;
     }
     if (this.stopTracks && this.stream) {
-      this.stream.getTracks().forEach((track) => track.stop());
+      this.stream.getTracks().forEach((track) => {
+        track.stop();
+      });
     }
     this.buffer = [];
   }

@@ -1,13 +1,6 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query"
 import { ApiError } from "./client"
 
-/** 查询重试策略：最多重试 1 次，且只对 5xx / 网络错误重试。 */
-export function queryRetry(failureCount: number, error: unknown): boolean {
-  if (failureCount >= 1) return false
-  if (error instanceof ApiError && error.status < 500) return false
-  return true
-}
-
 /** 统一错误文案：ApiError 用后端 message，其余用调用方兜底句（不把原始异常文本直接给用户）。 */
 export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError && error.message) return error.message

@@ -110,7 +110,7 @@ export function MockInterviewPage() {
   const running = interview?.status === "running";
   const question = interview?.current_question || "";
   const progress =
-    interview && interview.question_count
+    interview?.question_count
       ? `${interview.current_turn_number}/${interview.question_count}`
       : interview
         ? String(interview.current_turn_number)

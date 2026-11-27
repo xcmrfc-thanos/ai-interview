@@ -110,6 +110,7 @@ export function CopilotPage() {
             ) : null}
           </div>
         </div>
+        {/* biome-ignore lint/a11y/useSemanticElements: 分段切换按钮组，role=group 是正确的 ARIA 语义，fieldset 会带入表单默认样式 */}
         <div className="flex items-center gap-1" role="group" aria-label="采集模式">
           {MODE_OPTIONS.map((opt) => (
             <Button

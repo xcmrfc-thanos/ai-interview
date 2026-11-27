@@ -39,6 +39,43 @@ export type TranscriptMessage = { id: number; text: string; side: Side; name: st
 
 type WsEvent = Record<string, unknown> & { event: string };
 
+// ---- 纯函数工具（不捕获组件状态，放模块作用域：hook 依赖数组无需声明它们）----
+
+function nowTime(): string {
+  const d = new Date();
+  const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function mergeTranscriptText(base: string, next: string): string {
+  const left = String(base || "").trim();
+  const right = String(next || "").trim();
+  if (!left) return right;
+  if (!right || left.endsWith(right)) return left;
+  if (right.startsWith(left)) return right;
+  const longestOverlap = Math.min(left.length, right.length);
+  for (let size = longestOverlap; size > 0; size -= 1) {
+    if (left.slice(-size) === right.slice(0, size)) {
+      return left + right.slice(size);
+    }
+  }
+  const needsSpace = /[A-Za-z0-9]$/.test(left) && /^[A-Za-z0-9]/.test(right);
+  return left + (needsSpace ? " " : "") + right;
+}
+
+function isMonotonicTranscriptUpdate(previous: string, candidate: string): boolean {
+  const prev = String(previous || "").trim();
+  const next = String(candidate || "").trim();
+  return !prev || next === prev || next.indexOf(prev) === 0;
+}
+
+function getMicrophoneStream() {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    video: false,
+  });
+}
+
 export function useCopilotSession(planId: number | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const mediaStreamsRef = useRef<Map<TrackKey, MediaStream>>(new Map());
@@ -118,11 +155,6 @@ export function useCopilotSession(planId: number | null) {
   const scrollFeedToBottom = useCallback(() => feedScroll.scrollToBottom(), [feedScroll]);
   const onFeedScroll = useCallback(() => feedScroll.onFeedScroll(), [feedScroll]);
 
-  const nowTime = () => {
-    const d = new Date();
-    const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  };
 
   const markCurrentTime = useCallback(() => {
     lastTranscribeAtRef.current = Date.now();
@@ -209,27 +241,7 @@ export function useCopilotSession(planId: number | null) {
     [finalizeCurrentUtterance],
   );
 
-  function mergeTranscriptText(base: string, next: string): string {
-    const left = String(base || "").trim();
-    const right = String(next || "").trim();
-    if (!left) return right;
-    if (!right || left.endsWith(right)) return left;
-    if (right.startsWith(left)) return right;
-    const longestOverlap = Math.min(left.length, right.length);
-    for (let size = longestOverlap; size > 0; size -= 1) {
-      if (left.slice(-size) === right.slice(0, size)) {
-        return left + right.slice(size);
-      }
-    }
-    const needsSpace = /[A-Za-z0-9]$/.test(left) && /^[A-Za-z0-9]/.test(right);
-    return left + (needsSpace ? " " : "") + right;
-  }
 
-  function isMonotonicTranscriptUpdate(previous: string, candidate: string): boolean {
-    const prev = String(previous || "").trim();
-    const next = String(candidate || "").trim();
-    return !prev || next === prev || next.indexOf(prev) === 0;
-  }
 
   const applyTranscriptUpdate = useCallback(
     (payload: { data: WsEvent; isFinal: boolean; side: Side }) => {
@@ -295,11 +307,6 @@ export function useCopilotSession(planId: number | null) {
 
   // ---- 采集 ----
 
-  const getMicrophoneStream = () =>
-    navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: false,
-    });
 
   const acquireStreams = useCallback(
     async (mode: CaptureMode): Promise<Map<TrackKey, MediaStream>> => {
@@ -334,9 +341,13 @@ export function useCopilotSession(planId: number | null) {
         const displayStream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true });
         if (displayStream.getAudioTracks().length > 0) {
           streams.set("system", new MediaStream(displayStream.getAudioTracks()));
-          displayStream.getVideoTracks().forEach((track) => track.stop());
+          displayStream.getVideoTracks().forEach((track) => {
+            track.stop();
+          });
         } else {
-          displayStream.getTracks().forEach((track) => track.stop());
+          displayStream.getTracks().forEach((track) => {
+            track.stop();
+          });
         }
         if (mode === "remote" && !streams.has("system") && !streams.has("microphone")) {
           return ensureMixedFallback();
@@ -406,10 +417,14 @@ export function useCopilotSession(planId: number | null) {
   }, []);
 
   const stopRecording = useCallback(() => {
-    recordersRef.current.forEach((recorder) => recorder.stop());
+    recordersRef.current.forEach((recorder) => {
+      recorder.stop();
+    });
     recordersRef.current = [];
     mediaStreamsRef.current.forEach((stream) => {
-      stream.getTracks().forEach((track) => track.stop());
+      stream.getTracks().forEach((track) => {
+        track.stop();
+      });
     });
     mediaStreamsRef.current = new Map();
     setRecording(false);
@@ -734,10 +749,14 @@ export function useCopilotSession(planId: number | null) {
   // 卸载时释放全部媒体资源（对齐 U5 资源清理）
   useEffect(() => {
     return () => {
-      recordersRef.current.forEach((recorder) => recorder.stop());
+      recordersRef.current.forEach((recorder) => {
+        recorder.stop();
+      });
       recordersRef.current = [];
       mediaStreamsRef.current.forEach((stream) => {
-        stream.getTracks().forEach((track) => track.stop());
+        stream.getTracks().forEach((track) => {
+          track.stop();
+        });
       });
       mediaStreamsRef.current = new Map();
       const ws = wsRef.current;

@@ -153,6 +153,7 @@ export function KnowledgePage() {
           <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
             {items.map((item, idx) => (
               <button
+                type="button"
                 key={idOf(item) ?? idx}
                 className="flex flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-hover"
                 onClick={() => setEditing(item)}

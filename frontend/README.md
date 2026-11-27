@@ -25,6 +25,23 @@ src/
 - 没有顶层 `pages/`：页面是功能的 `ui/*-page.tsx`，由路由清单按命名导出懒加载；
 - 路径别名只有 `@/app/*`、`@/features/*`、`@/shared/*`。
 
+以上规则由 Biome `noRestrictedImports` 强制（`biome.json`），违规即 lint 报错。
+
+## 数据与样式约定
+
+- **服务端状态只走 TanStack Query**：每个功能在 `api/<名>.ts` 定义请求函数、查询 key 与 `useXxx` hook；
+  写操作用 `useInvalidatingMutation` 按前缀失效；轮询用 `refetchInterval` + `backoffInterval`。不要在页面里手写 `useEffect` 拉取。
+- **设计 token 唯一来源** `src/app/styles/index.css`（规则见仓库根 `.impeccable.md`）：只用语义 token，
+  文字 / 链接用 `-text` 阶，不写 `dark:` 颜色类、渐变、发光与任意像素字号。
+
+## 常用命令
+
+```bash
+pnpm dev          # 5173，代理 /api /ws /uploads 到 18081
+pnpm check        # tsc 类型检查 + biome lint（含分层规则）
+pnpm build        # 产物 dist/，由后端托管
+```
+
 ## 端口架构（统一约定）
 
 | 端口 | 服务 | 说明 |
