@@ -53,6 +53,21 @@ class CopilotSessionRuntimeTest {
     }
 
     @Test
+    void audioSequencesAreTrackedPerSource() {
+        // 契约 §6：v2 帧序号每来源独立从 0 递增；麦克风与系统声音交替到达时互不影响
+        CopilotSessionRuntime runtime = new CopilotSessionRuntime(5L, 9L);
+        assertTrue(runtime.acceptAudioSequence(1, 0L));
+        assertTrue(runtime.acceptAudioSequence(2, 0L));
+        assertTrue(runtime.acceptAudioSequence(1, 1L));
+        assertTrue(runtime.acceptAudioSequence(2, 1L));
+        assertFalse(runtime.acceptAudioSequence(1, 1L));
+        assertFalse(runtime.acceptAudioSequence(2, 0L));
+        runtime.resetAudioSequences();
+        assertTrue(runtime.acceptAudioSequence(1, 0L));
+        assertTrue(runtime.acceptAudioSequence(2, 0L));
+    }
+
+    @Test
     void endingWaitsForInflightAnswers() throws InterruptedException {
         CopilotSessionRuntime runtime = new CopilotSessionRuntime(4L, 9L);
         runtime.transition(CopilotSessionState.RUNNING);

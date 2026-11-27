@@ -60,6 +60,7 @@ public class CopilotWs extends WebSocketUpgrade {
     private static final int MIC_VERIFY_BUFFER_BYTES = 16000 * 2 * 3;
 
     private final Map<String, AsrSession> asrSessions = new ConcurrentHashMap<>();
+    private final com.aiinterview.server.copilot.EchoFilter echoFilter = new com.aiinterview.server.copilot.EchoFilter();
     private final Map<String, String> lastTranscriptTextBySource = new ConcurrentHashMap<>();
     private final Map<String, String> lastTranscriptTypeBySource = new ConcurrentHashMap<>();
     private final Map<String, Long> lastVoiceVerifyAtBySource = new ConcurrentHashMap<>();
@@ -152,7 +153,7 @@ public class CopilotWs extends WebSocketUpgrade {
             return;
         }
         if (frame.isV2()) {
-            boolean accepted = runtime == null || runtime.acceptAudioSequence(frame.sequence());
+            boolean accepted = runtime == null || runtime.acceptAudioSequence(frame.sourceCode(), frame.sequence());
             sendAudioAck(frame.sequence(), accepted, accepted ? null : "duplicate");
             if (!accepted) {
                 ServerMetrics.incrementCounter("copilot.audio_duplicate");
@@ -351,6 +352,9 @@ public class CopilotWs extends WebSocketUpgrade {
         String normalized = "candidate".equals(speaker) ? "candidate"
             : "interviewer".equals(speaker) ? "interviewer" : "auto";
         this.speaker = normalized;
+        // 与 Flask 一致：「本人 / 面试官」覆盖所有来源，「自动」回到按来源判定
+        this.captureMode = "candidate".equals(normalized) ? "local"
+            : "interviewer".equals(normalized) ? "remote" : "auto";
         JSONObject eventPayload = new JSONObject();
         eventPayload.put("speaker", normalized);
         CopilotDao.createEvent(sid, "speaker_changed", 0, null, null, eventPayload.toJSONString());
@@ -391,6 +395,16 @@ public class CopilotWs extends WebSocketUpgrade {
     }
 
     private void publishTranscript(String audioSource, String type, String text) {
+        boolean hasSystemAudio = asrSessions.containsKey("display");
+        if (hasSystemAudio) {
+            if ("display".equals(audioSource)) {
+                echoFilter.recordSystem(text, "final".equals(type));
+            } else if ("microphone".equals(audioSource) && echoFilter.isEcho(text)) {
+                // 外放回声：系统声音已转写过同一段话，麦克风这份既不展示也不进话轮
+                ServerMetrics.incrementCounter("copilot.mic_echo_dropped");
+                return;
+            }
+        }
         String lastType = lastTranscriptTypeBySource.getOrDefault(audioSource, "");
         String lastText = lastTranscriptTextBySource.getOrDefault(audioSource, "");
         if (!com.aiinterview.server.TranscriptRules.shouldPublishTranscript(lastType, lastText, type, text)) {
@@ -411,7 +425,7 @@ public class CopilotWs extends WebSocketUpgrade {
         payload.put("source", externalSource(audioSource));
         Boolean voiceProfileMatch = resolveVoiceProfileMatch(audioSource, "final".equals(type));
         String effectiveSpeaker = CopilotWsPolicy.resolveSpeakerForAudioSource(
-            audioSource, captureMode, voiceProfileMatch, speaker);
+            audioSource, captureMode, voiceProfileMatch, speaker, hasSystemAudio);
         payload.put("speaker", effectiveSpeaker);
         if (voiceProfileMatch != null) {
             payload.put("voice_match", voiceProfileMatch);

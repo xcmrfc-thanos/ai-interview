@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 
+from services.echo_filter import EchoFilter
+
 
 VALID_SPEAKERS = {"candidate", "interviewer"}
 
@@ -18,6 +20,8 @@ class CopilotStream:
         # 流式 ASR 每 100ms 推一次累计假设，文本常常没变；重复 partial 不再推给前端
         # （前端对同文本是无效重渲染），result_handler 仍照常调用，话语边界语义不变。
         self._last_partials = {}
+        # session_id → 回声过滤器（仅在会话同时有系统声音时启用）
+        self._echo = {}
 
     def start(self, session_id, initial_sequence=-1, source="mixed", speaker=None):
         if hasattr(self.provider, "subscribe"):
@@ -28,6 +32,7 @@ class CopilotStream:
         self.sessions.add(session_id)
         self.sources.setdefault(session_id, set()).add(source)
         self._last_partials.pop((session_id, source), None)
+        self._echo.setdefault(session_id, EchoFilter())
         if speaker is not None:
             self.set_speaker(session_id, speaker, source)
         self.emit("session_state", {"session_id": session_id, "state": "running"})
@@ -83,6 +88,7 @@ class CopilotStream:
             self.sources.pop(session_id, None)
             self.speaker_overrides.pop(session_id, None)
             self._forget_partials(session_id)
+            self._echo.pop(session_id, None)
 
     def close(self, session_id):
         self.provider.close(session_id)
@@ -90,6 +96,7 @@ class CopilotStream:
         self.sources.pop(session_id, None)
         self.speaker_overrides.pop(session_id, None)
         self._forget_partials(session_id)
+        self._echo.pop(session_id, None)
 
     def _forget_partials(self, session_id):
         # ASR 泵线程可能并发写入：list(dict) 在 C 层一次性拍快照，避免迭代中途字典变更
@@ -102,6 +109,8 @@ class CopilotStream:
 
     def _handle_result(self, session_id, result):
         result = self._apply_speaker_override(session_id, result)
+        if self._is_microphone_echo(session_id, result):
+            return
         if self._is_repeated_partial(session_id, result):
             if self.result_handler:
                 self.result_handler(session_id, result)
@@ -121,6 +130,16 @@ class CopilotStream:
         self.emit(event, payload)
         if self.result_handler:
             self.result_handler(session_id, result)
+
+    def _is_microphone_echo(self, session_id, result):
+        """有系统声音时，它是面试官的权威来源：麦克风上与之高度重合的转写是外放回声，直接丢弃。"""
+        echo = self._echo.get(session_id)
+        if echo is None or "system" not in self.sources.get(session_id, set()):
+            return False
+        if result.source == "system":
+            echo.record_system(result.text, result.is_final)
+            return False
+        return result.source == "microphone" and echo.is_echo(result.text)
 
     def _is_repeated_partial(self, session_id, result):
         key = (session_id, result.source or "mixed")

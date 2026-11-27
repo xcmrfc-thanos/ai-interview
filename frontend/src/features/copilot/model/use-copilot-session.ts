@@ -76,11 +76,33 @@ function getMicrophoneStream() {
   });
 }
 
+type CurrentBubble = { text: string; side: Side; name: string };
+const EMPTY_CURRENT: CurrentBubble = { text: "", side: "interviewer", name: "面试官" };
+
+function nameFor(side: Side): string {
+  return side === "candidate" ? "我" : "面试官";
+}
+
+function freshSequences(): Record<TrackKey, number> {
+  return { microphone: 0, system: 0, mixed: 0 };
+}
+
+/** 关闭并摘掉旧连接的回调，避免它的迟到事件影响新连接。 */
+function detachSocket(ws: WebSocket | null) {
+  if (!ws || ws.readyState === WebSocket.CLOSED) return;
+  ws.onopen = null;
+  ws.onmessage = null;
+  ws.onclose = null;
+  ws.onerror = null;
+  ws.close();
+}
+
 export function useCopilotSession(planId: number | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const mediaStreamsRef = useRef<Map<TrackKey, MediaStream>>(new Map());
-  const recordersRef = useRef<PcmStreamRecorder[]>([]);
-  const audioSequenceRef = useRef(0);
+  const recordersRef = useRef<Map<TrackKey, PcmStreamRecorder>>(new Map());
+  /** 契约 §6：v2 帧序号每个来源独立从 0 递增（共用一个计数器会让 Flask 从第二帧起按乱序拒收）。 */
+  const audioSequenceRef = useRef<Record<TrackKey, number>>(freshSequences());
   const audioProtocolRef = useRef(1);
   const wsWasConnectedRef = useRef(false);
   const wsClosedByUserRef = useRef(false);
@@ -89,17 +111,21 @@ export function useCopilotSession(planId: number | null) {
   /** 已确认 final 片段前缀，与 current 合并后构成整句。 */
   const transcriptPrefixRef = useRef("");
   const messageIdRef = useRef(0);
+  /** 当前气泡的同步副本：事件处理读它而不是闭包里的 state，避免 WS 回调读到连接时的旧值。 */
+  const currentRef = useRef<CurrentBubble>(EMPTY_CURRENT);
+  const captureModeRef = useRef<CaptureMode>("auto");
+  const handleWsEventRef = useRef<(data: WsEvent) => void>(() => {});
 
   const [connStateKey, setConnStateKey] = useState<ConnStateKey>("idle");
   const [wsError, setWsError] = useState("");
   const [recording, setRecording] = useState(false);
   const [captureBackend, setCaptureBackend] = useState("");
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
-  const [current, setCurrent] = useState<{ text: string; side: Side; name: string }>({
-    text: "",
-    side: "interviewer",
-    name: "面试官",
-  });
+  const [current, setCurrentState] = useState<CurrentBubble>(EMPTY_CURRENT);
+  const setCurrent = useCallback((next: CurrentBubble) => {
+    currentRef.current = next;
+    setCurrentState(next);
+  }, []);
   const [currentTime, setCurrentTime] = useState("");
   const [answerPoints, setAnswerPoints] = useState<string[]>([]);
   const [referenceAnswer, setReferenceAnswer] = useState("");
@@ -166,7 +192,7 @@ export function useCopilotSession(planId: number | null) {
   const modeHintText = useCallback((m: CaptureMode) => {
     if (m === "local") return "只采集本机麦克风，全部识别为本人。";
     if (m === "remote") return "系统声音与麦克风均识别为面试官；无系统音频时回退麦克风。";
-    return "系统声音=面试官；麦克风按个人中心声纹实时比对，匹配成功=本人，未录入或匹配失败=面试官。";
+    return "系统声音=面试官（只有它会触发回答）；麦克风=本人，外放回声自动去重。未共享系统声音时，麦克风按声纹判定。建议戴耳机。";
   }, []);
 
   const sourceText = useCallback((s?: string | null) => {
@@ -202,41 +228,29 @@ export function useCopilotSession(planId: number | null) {
     return list;
   }, []);
 
+  /** 把当前气泡落为一条消息并清空（同步执行；updater 保持纯函数，StrictMode 下不会重复落盘）。 */
   const finalizeCurrentUtterance = useCallback(
     (completedText: string | null, side: Side) => {
-      setCurrent((cur) => {
-        const text = String(completedText ?? cur.text ?? transcriptPrefixRef.current ?? "").trim();
-        if (!text) {
-          transcriptPrefixRef.current = "";
-          setCurrentTime("");
-          return { text: "", side: "interviewer", name: "面试官" };
-        }
-        const time = nowTime();
-        setMessages((list) =>
-          trimMessages([
-            ...list,
-            { id: ++messageIdRef.current, text, side, name: side === "candidate" ? "我" : "面试官", time },
-          ]),
-        );
-        announceLive(`${side === "candidate" ? "我" : "面试官"}：${text}`);
-        transcriptPrefixRef.current = "";
-        setCurrentTime("");
-        scrollFeed(true);
-        return { text: "", side: "interviewer", name: "面试官" };
-      });
+      const text = String(completedText ?? currentRef.current.text ?? transcriptPrefixRef.current ?? "").trim();
+      transcriptPrefixRef.current = "";
+      setCurrent(EMPTY_CURRENT);
+      setCurrentTime("");
+      if (!text) return;
+      const message: TranscriptMessage = { id: ++messageIdRef.current, text, side, name: nameFor(side), time: nowTime() };
+      setMessages((list) => trimMessages([...list, message]));
+      announceLive(`${nameFor(side)}：${text}`);
+      scrollFeed(true);
     },
-    [announceLive, scrollFeed, trimMessages],
+    [announceLive, scrollFeed, setCurrent, trimMessages],
   );
 
+  /** 说话人切换：先把上一位的气泡落盘并清空共享前缀，新说话人的文字才不会拼到对方气泡里。 */
   const commitCurrentIfSpeakerChanged = useCallback(
     (nextSide: Side) => {
-      setCurrent((cur) => {
-        if (cur.text && cur.side !== nextSide) {
-          // 延迟到当前渲染周期外落盘，避免嵌套 setState
-          queueMicrotask(() => finalizeCurrentUtterance(cur.text, cur.side));
-        }
-        return cur;
-      });
+      const cur = currentRef.current;
+      if (cur.text && cur.side !== nextSide) {
+        finalizeCurrentUtterance(cur.text, cur.side);
+      }
     },
     [finalizeCurrentUtterance],
   );
@@ -261,23 +275,32 @@ export function useCopilotSession(planId: number | null) {
       }
       const segmentText = String(data.text ?? "");
       if (payload.isFinal) {
-        const mergedDisplay = mergeTranscriptText(current.text, segmentText);
+        const mergedDisplay = mergeTranscriptText(currentRef.current.text, segmentText);
         transcriptPrefixRef.current = mergeTranscriptText(transcriptPrefixRef.current, mergedDisplay);
-        setCurrent({
-          text: transcriptPrefixRef.current,
-          side,
-          name: side === "candidate" ? "我" : "面试官",
-        });
-      } else {
-        const candidate = mergeTranscriptText(transcriptPrefixRef.current, segmentText);
-        if (!isMonotonicTranscriptUpdate(current.text, candidate)) {
+        if (side === "candidate") {
+          // 后端只对面试官发 utterance_completed：本人的每段 final 直接成句，避免气泡一直挂着「转写中」
+          finalizeCurrentUtterance(transcriptPrefixRef.current, side);
           return;
         }
-        setCurrent({ text: candidate, side, name: side === "candidate" ? "我" : "面试官" });
+        setCurrent({ text: transcriptPrefixRef.current, side, name: nameFor(side) });
+      } else {
+        const candidate = mergeTranscriptText(transcriptPrefixRef.current, segmentText);
+        if (!isMonotonicTranscriptUpdate(currentRef.current.text, candidate)) {
+          return;
+        }
+        setCurrent({ text: candidate, side, name: nameFor(side) });
       }
       scrollFeed(payload.isFinal);
     },
-    [commitCurrentIfSpeakerChanged, current.text, markCurrentTime, scrollFeed, sourceText, speakerText],
+    [
+      commitCurrentIfSpeakerChanged,
+      finalizeCurrentUtterance,
+      markCurrentTime,
+      scrollFeed,
+      setCurrent,
+      sourceText,
+      speakerText,
+    ],
   );
 
   const transcriptBuffer = useMemo(
@@ -377,7 +400,11 @@ export function useCopilotSession(planId: number | null) {
         setCaptureStatus(`${hint}（混合麦克风，系统音频不可用）`);
         setSourceLabel("混合");
       } else {
-        setCaptureStatus(`${hint}（麦克风）`);
+        setCaptureStatus(
+          mode === "auto"
+            ? `${hint}（仅麦克风：未共享系统声音。共享会议标签页时请勾选「分享音频」，否则面试官的声音只能经麦克风识别）`
+            : `${hint}（麦克风）`,
+        );
         setSourceLabel("麦克风");
       }
       setSpeakerLabel(speakerText(speakerForMode(mode) ?? "auto"));
@@ -408,7 +435,7 @@ export function useCopilotSession(planId: number | null) {
       view.setUint8(1, 0x49);
       view.setUint8(2, 2);
       view.setUint8(3, SOURCE_CODES[trackKey] ?? 0);
-      view.setUint32(4, audioSequenceRef.current++, true);
+      view.setUint32(4, audioSequenceRef.current[trackKey]++, true);
       merged.set(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), 8);
       ws.send(merged.buffer);
     } else {
@@ -416,11 +443,17 @@ export function useCopilotSession(planId: number | null) {
     }
   }, []);
 
-  const stopRecording = useCallback(() => {
+  /** 只停录音器、保留媒体流：断线后重连可直接复用已授权的麦克风 / 屏幕共享。 */
+  const stopRecorders = useCallback(() => {
     recordersRef.current.forEach((recorder) => {
       recorder.stop();
     });
-    recordersRef.current = [];
+    recordersRef.current = new Map();
+    setCaptureBackend("");
+  }, []);
+
+  const stopRecording = useCallback(() => {
+    stopRecorders();
     mediaStreamsRef.current.forEach((stream) => {
       stream.getTracks().forEach((track) => {
         track.stop();
@@ -428,11 +461,16 @@ export function useCopilotSession(planId: number | null) {
     });
     mediaStreamsRef.current = new Map();
     setRecording(false);
-    setCaptureBackend("");
     setCaptureStatus((status) => status || "");
-  }, []);
+  }, [stopRecorders]);
 
   const startAllRecorders = useCallback(() => {
+    stopRecorders();
+    if (mediaStreamsRef.current.size === 0) {
+      // 例如结束会话后点「重新连接」：没有可用音频轨，不能把状态标成采集中
+      setCaptureStatus("没有可用的音频轨，请点击「开始采集」重新授权");
+      return Promise.resolve();
+    }
     const tasks: Promise<void>[] = [];
     mediaStreamsRef.current.forEach((stream, trackKey) => {
       const recorder = new PcmStreamRecorder(stream, {
@@ -442,14 +480,34 @@ export function useCopilotSession(planId: number | null) {
         onFrameRecorded: (frameBuffer) => sendPcmFrame(new Int16Array(frameBuffer), trackKey),
         onBackend: (backend) => setCaptureBackend((prev) => (prev ? `${prev}+${backend}` : backend)),
       });
-      recordersRef.current.push(recorder);
+      recordersRef.current.set(trackKey, recorder);
       tasks.push(recorder.start());
     });
     return Promise.all(tasks).then(() => {
       setRecording(true);
-      refreshCaptureStatus(captureMode, mediaStreamsRef.current);
+      refreshCaptureStatus(captureModeRef.current, mediaStreamsRef.current);
     });
-  }, [captureMode, refreshCaptureStatus, sendPcmFrame]);
+  }, [refreshCaptureStatus, sendPcmFrame, stopRecorders]);
+
+  /** 用户在浏览器上点「停止共享」或拔掉麦克风：对应轨道结束，停掉它的录音器并说明后果。 */
+  const handleTrackEnded = useCallback(
+    (trackKey: TrackKey) => {
+      if (!mediaStreamsRef.current.has(trackKey)) return;
+      recordersRef.current.get(trackKey)?.stop();
+      recordersRef.current.delete(trackKey);
+      mediaStreamsRef.current.delete(trackKey);
+      if (mediaStreamsRef.current.size === 0) {
+        stopRecording();
+        setWsError("音频采集已停止（共享或麦克风被关闭），请重新开始采集");
+        return;
+      }
+      refreshCaptureStatus(captureModeRef.current, mediaStreamsRef.current);
+      if (trackKey === "system") {
+        setCaptureStatus("系统声音共享已停止：面试官的提问不会再被识别。请停止采集后重新开始，并共享带音频的标签页。");
+      }
+    },
+    [refreshCaptureStatus, stopRecording],
+  );
 
   // ---- WS 事件处理 ----
 
@@ -477,14 +535,11 @@ export function useCopilotSession(planId: number | null) {
     (data: WsEvent) => {
       const side = sideForSpeaker(data.speaker ? String(data.speaker) : "interviewer");
       commitCurrentIfSpeakerChanged(side);
-      setCurrent((cur) => {
-        const completed = mergeTranscriptText(
-          mergeTranscriptText(transcriptPrefixRef.current, cur.text),
-          String(data.text ?? ""),
-        );
-        queueMicrotask(() => finalizeCurrentUtterance(completed, side));
-        return cur;
-      });
+      const completed = mergeTranscriptText(
+        mergeTranscriptText(transcriptPrefixRef.current, currentRef.current.text),
+        String(data.text ?? ""),
+      );
+      finalizeCurrentUtterance(completed, side);
       if (side === "interviewer") {
         setAnswering(true);
         setAnswerPoints(["正在生成回答…"]);
@@ -519,7 +574,7 @@ export function useCopilotSession(planId: number | null) {
           if (data.audio_protocol) {
             audioProtocolRef.current = Number(data.audio_protocol);
           }
-          audioSequenceRef.current = 0;
+          audioSequenceRef.current = freshSequences();
           setConnState("connected");
           startAllRecorders().catch((err: Error) => {
             setWsError(`采集启动失败: ${err.message || err}`);
@@ -590,6 +645,10 @@ export function useCopilotSession(planId: number | null) {
     ],
   );
 
+  useEffect(() => {
+    handleWsEventRef.current = handleWsEvent;
+  }, [handleWsEvent]);
+
   // ---- 连接与会话 ----
 
   const connectWs = useCallback(
@@ -600,12 +659,14 @@ export function useCopilotSession(planId: number | null) {
       const wsBase = API_BASE
         ? `${API_BASE.replace(/^http/, "ws")}/ws/copilot`
         : `${location.protocol === "https:" ? "wss://" : "ws://"}${location.host}/ws/copilot`;
+      // 只保留一条连接：旧连接摘掉回调后关闭，否则两个 started 会启动两套录音器、同一段音频发两遍
+      detachSocket(wsRef.current);
       const ws = new WebSocket(wsBase);
       wsRef.current = ws;
       ws.onopen = () => {
         wsWasConnectedRef.current = true;
         wsClosedByUserRef.current = false;
-        audioSequenceRef.current = 0;
+        audioSequenceRef.current = freshSequences();
         setConnState("connecting");
         const sources = [...mediaStreamsRef.current.keys()].map(backendSourceForTrack);
         wsSend({
@@ -618,7 +679,8 @@ export function useCopilotSession(planId: number | null) {
       };
       ws.onmessage = (event) => {
         try {
-          handleWsEvent(JSON.parse(event.data as string));
+          // 经 ref 调用最新的处理函数：直接闭包会在整条连接生命周期里读到连接建立时的旧状态
+          handleWsEventRef.current(JSON.parse(event.data as string));
         } catch {
           // 忽略无法解析的帧
         }
@@ -626,6 +688,9 @@ export function useCopilotSession(planId: number | null) {
       ws.onclose = () => {
         setConnState("ended");
         if (wsWasConnectedRef.current && !wsClosedByUserRef.current) {
+          // 停录音器但保留媒体流：重连后无需重新授权；recording=false 让「重新连接」按钮可见
+          stopRecorders();
+          setRecording(false);
           setWsError("连接已断开，可点击「重新连接」恢复");
         }
       };
@@ -634,7 +699,7 @@ export function useCopilotSession(planId: number | null) {
         announceLive("WebSocket 连接失败");
       };
     },
-    [announceLive, backendSourceForTrack, handleWsEvent, resetRealtimeBuffers, setConnState, speakerForMode, wsSend],
+    [announceLive, backendSourceForTrack, resetRealtimeBuffers, setConnState, speakerForMode, stopRecorders, wsSend],
   );
 
   const createSession = useCallback(async () => {
@@ -668,11 +733,19 @@ export function useCopilotSession(planId: number | null) {
       setWsError("当前浏览器不支持麦克风采集");
       return;
     }
+    if (wsRef.current?.readyState === WebSocket.CONNECTING) {
+      return; // 连接建立中，避免重复点击建出第二条连接
+    }
     try {
       const streams = await acquireStreams(captureMode);
       if (streams.size === 0) {
         throw new Error("未能获取任何音频轨");
       }
+      streams.forEach((stream, trackKey) => {
+        stream.getTracks().forEach((track) => {
+          track.addEventListener("ended", () => handleTrackEnded(trackKey), { once: true });
+        });
+      });
       mediaStreamsRef.current = streams;
       refreshCaptureStatus(captureMode, streams);
       if (!sessionId) {
@@ -693,6 +766,7 @@ export function useCopilotSession(planId: number | null) {
     captureMode,
     connectWs,
     createSession,
+    handleTrackEnded,
     refreshCaptureStatus,
     sessionId,
     startAllRecorders,
@@ -710,12 +784,9 @@ export function useCopilotSession(planId: number | null) {
   const onCaptureModeChange = useCallback(
     (mode: CaptureMode) => {
       setCaptureMode(mode);
-      setCurrent((cur) => {
-        if (cur.text) {
-          queueMicrotask(() => finalizeCurrentUtterance(cur.text, cur.side));
-        }
-        return cur;
-      });
+      captureModeRef.current = mode;
+      const cur = currentRef.current;
+      if (cur.text) finalizeCurrentUtterance(cur.text, cur.side);
       refreshCaptureStatus(mode, mediaStreamsRef.current);
       const speaker = speakerForMode(mode);
       if (sessionId && wsRef.current?.readyState === WebSocket.OPEN) {
@@ -730,12 +801,8 @@ export function useCopilotSession(planId: number | null) {
 
   const endSession = useCallback(() => {
     stopRecording();
-    setCurrent((cur) => {
-      if (cur.text) {
-        queueMicrotask(() => finalizeCurrentUtterance(cur.text, cur.side));
-      }
-      return cur;
-    });
+    const cur = currentRef.current;
+    if (cur.text) finalizeCurrentUtterance(cur.text, cur.side);
     resetRealtimeBuffers();
     sessionEndedByUserRef.current = true;
     setSessionEndedByUser(true);
@@ -752,22 +819,15 @@ export function useCopilotSession(planId: number | null) {
       recordersRef.current.forEach((recorder) => {
         recorder.stop();
       });
-      recordersRef.current = [];
+      recordersRef.current = new Map();
       mediaStreamsRef.current.forEach((stream) => {
         stream.getTracks().forEach((track) => {
           track.stop();
         });
       });
       mediaStreamsRef.current = new Map();
-      const ws = wsRef.current;
-      if (ws && ws.readyState !== WebSocket.CLOSED) {
-        wsClosedByUserRef.current = true;
-        ws.onopen = null;
-        ws.onmessage = null;
-        ws.onclose = null;
-        ws.onerror = null;
-        ws.close();
-      }
+      wsClosedByUserRef.current = true;
+      detachSocket(wsRef.current);
       wsRef.current = null;
     };
   }, []);

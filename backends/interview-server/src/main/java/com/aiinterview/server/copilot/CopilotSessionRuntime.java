@@ -19,7 +19,8 @@ public final class CopilotSessionRuntime {
     private volatile int turnNumber = 1;
     private volatile long transcriptVersion = 0L;
     private volatile long disconnectedAtMs = 0L;
-    private volatile long lastAcceptedAudioSequence = -1L;
+    /** 每个来源码（0=mixed,1=microphone,2=system）各自的最后接受序号。 */
+    private final java.util.Map<Integer, Long> lastAcceptedAudioSequences = new java.util.HashMap<>();
     private final AtomicInteger inflightAnswers = new AtomicInteger();
 
     /** 生产环境构造：使用默认恢复/排水超时。 */
@@ -160,22 +161,33 @@ public final class CopilotSessionRuntime {
 
     /** 重置音频序列跟踪（新连接或重连时）。 */
     public synchronized void resetAudioSequences() {
-        lastAcceptedAudioSequence = -1L;
+        lastAcceptedAudioSequences.clear();
     }
 
     /**
      * 尝试接受 v2 音频序列；重复或乱序旧序列返回 false（幂等丢弃）。
      */
     public synchronized boolean acceptAudioSequence(long sequence) {
-        if (sequence <= lastAcceptedAudioSequence) {
+        return acceptAudioSequence(0, sequence);
+    }
+
+    /** 按来源判断：契约 §6 规定 v2 序号每来源独立递增，全局比较会把第二个来源的帧误判为重复。 */
+    public synchronized boolean acceptAudioSequence(int sourceCode, long sequence) {
+        Long last = lastAcceptedAudioSequences.get(sourceCode);
+        if (last != null && sequence <= last) {
             return false;
         }
-        lastAcceptedAudioSequence = sequence;
+        lastAcceptedAudioSequences.put(sourceCode, sequence);
         return true;
     }
 
-    public long lastAcceptedAudioSequence() {
-        return lastAcceptedAudioSequence;
+    /** 所有来源中最大的已接受序号（断线时落库用）。 */
+    public synchronized long lastAcceptedAudioSequence() {
+        long max = -1L;
+        for (Long value : lastAcceptedAudioSequences.values()) {
+            max = Math.max(max, value);
+        }
+        return max;
     }
 
     private static boolean isAllowedTransition(CopilotSessionState from, CopilotSessionState to) {

@@ -130,7 +130,14 @@ export function CopilotPage() {
               结束会话
             </Button>
           ) : (
-            <Button size="sm" onClick={() => session.toggleRecording()} disabled={!session.displayMediaSupported && session.captureMode !== "local"}>
+            <Button
+              size="sm"
+              onClick={() => session.toggleRecording()}
+              disabled={
+                session.connStateKey === "connecting" ||
+                (!session.displayMediaSupported && session.captureMode !== "local")
+              }
+            >
               <Mic />
               {session.sessionId ? "开始采集" : "开始面试"}
             </Button>
@@ -172,7 +179,7 @@ export function CopilotPage() {
               <p className="pt-10 text-center text-sm text-faint">
                 点击「开始面试」后，这里的每一句话都会实时转写。
                 <br />
-                系统声音=面试官；麦克风按声纹识别是否为本人。
+                系统声音=面试官，麦克风=本人；外放时回声会自动去重，建议戴耳机。
               </p>
             ) : null}
             <div className="flex flex-col gap-2.5">

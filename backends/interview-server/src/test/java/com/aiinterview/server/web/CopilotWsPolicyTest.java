@@ -45,6 +45,13 @@ class CopilotWsPolicyTest {
         assertEquals("candidate", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", true, "auto"));
         assertEquals("interviewer", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", false, "auto"));
         assertEquals("interviewer", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", null, "auto"));
+        // 有系统声音时麦克风一律是本人：没录声纹也不会把自己的回答当成问题
+        assertEquals("candidate", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", null, "auto", true));
+        assertEquals("candidate", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", false, "auto", true));
+        assertEquals("interviewer", CopilotWsPolicy.resolveSpeakerForAudioSource("display", "auto", null, "auto", true));
+        // 仅麦克风：仍按声纹判定，否则单麦克风场景永远不出回答
+        assertEquals("interviewer", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", null, "auto", false));
+        assertEquals("candidate", CopilotWsPolicy.resolveSpeakerForAudioSource("microphone", "auto", true, "auto", false));
     }
 
     @Test

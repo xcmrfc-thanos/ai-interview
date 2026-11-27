@@ -109,10 +109,24 @@ public final class CopilotWsPolicy {
         return "candidate";
     }
 
+    /** 兼容旧签名：保持原语义（不区分是否有系统声音，麦克风按声纹判定）。 */
+    public static String resolveSpeakerForAudioSource(
+        String audioSource,
+        String captureMode,
+        Boolean voiceProfileMatch,
+        String userSpeaker
+    ) {
+        return resolveSpeakerForAudioSource(audioSource, captureMode, voiceProfileMatch, userSpeaker, false);
+    }
+
     /**
-     * 按采集模式与音频轨来源判定说话人角色。
-     * auto：系统=面试官；麦克风=声纹档案存在且匹配成功→本人，否则→面试官。
-     * local：本人；remote：一律面试官。
+     * 按采集模式与音频轨来源判定说话人角色（与 Flask 一致）：
+     * <ul>
+     *   <li>local：本人；remote：一律面试官</li>
+     *   <li>auto + 有系统声音：系统=面试官（唯一触发回答的来源），麦克风=本人——
+     *       避免没录声纹时把本人的回答当成问题去调 LLM</li>
+     *   <li>auto + 仅麦克风：声纹匹配成功→本人，其余→面试官（否则单麦克风场景永远不会出回答）</li>
+     * </ul>
      *
      * @param voiceProfileMatch null=未录入档案；true/false=声纹比对结果
      */
@@ -120,7 +134,8 @@ public final class CopilotWsPolicy {
         String audioSource,
         String captureMode,
         Boolean voiceProfileMatch,
-        String userSpeaker
+        String userSpeaker,
+        boolean hasSystemAudio
     ) {
         String mode = captureMode == null ? "auto" : captureMode.trim().toLowerCase();
         if ("local".equals(mode)) {
@@ -133,6 +148,9 @@ public final class CopilotWsPolicy {
             return "interviewer";
         }
         if ("microphone".equals(audioSource)) {
+            if (hasSystemAudio) {
+                return "candidate";
+            }
             if (voiceProfileMatch == null) {
                 return "interviewer";
             }
