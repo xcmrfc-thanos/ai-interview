@@ -270,9 +270,13 @@ from utils.copilot_ws import register_copilot_ws
 
 register_copilot_ws(app)
 
-# ---- web/dist SPA 托管（设置 SPA_ENABLED=1 启用；默认保持服务端模板渲染） ----
+# ---- web/dist SPA 托管（契约 §8 D9：默认启用；SPA_ENABLED=0 关闭，用于前后端分离部署） ----
 # _WEB_DIST/_WEB_INDEX 已在文件头部定义，此处只读环境开关
-_SPA_ENABLED = os.getenv("SPA_ENABLED", "") == "1"
+def spa_enabled(value):
+    return str(value).strip().lower() not in {"0", "false", "off", "no"}
+
+
+_SPA_ENABLED = spa_enabled(os.getenv("SPA_ENABLED", "1"))
 # 走 SPA 入口的页面路径前缀（API/WS/静态资源除外）
 _SPA_PREFIXES = ("/applicant", "/login", "/register")
 
@@ -319,7 +323,7 @@ if _SPA_ENABLED and _WEB_INDEX.exists():
     app.wsgi_app = _SpaFallbackMiddleware(app.wsgi_app)
     print(f"SPA 托管已启用：{_WEB_DIST}")
 else:
-    print("SPA 托管未启用（SPA_ENABLED=1 且 web/dist 存在时启用），页面保持服务端模板渲染。")
+    print("SPA 托管未启用（SPA_ENABLED=0 或 web/dist 未构建：cd web && pnpm build），仅提供 API/WS。")
 
 if __name__ == '__main__':
     # 统一入口端口：SERVER_PORT 控制（.env 默认 18081，与前端代理/文档一致）

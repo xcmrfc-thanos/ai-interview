@@ -74,3 +74,10 @@ def test_company_direct_routes_do_not_raise_template_errors():
     for path in ("/company/manage_applicant", "/company/manage_interview"):
         response = client.get(path)
         assert response.status_code == 404, path
+
+
+def test_spa_hosting_is_enabled_unless_explicitly_disabled():
+    from app import spa_enabled
+
+    assert spa_enabled("1") and spa_enabled("") and spa_enabled("yes")
+    assert not any(spa_enabled(value) for value in ("0", "false", "OFF", " no "))

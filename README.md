@@ -163,7 +163,7 @@ cd services/interview-server ; mvn test # 91 tests
 | `APP_SECRET_KEY` | 随机（重启失效） | 会话签名 + 配置加密派生源，**生产必配** |
 | `CONFIG_ENCRYPTION_KEY` | 回退 `APP_SECRET_KEY` | 模型配置加密专用密钥 |
 | `ASR_BACKEND` | `auto` | `builtin`（进程内）/ `gateway`（18080）/ `auto` |
-| `SPA_ENABLED` | 关 | `1` = 托管 `web/dist`（单体部署推荐） |
+| `SPA_ENABLED` | 开 | 默认托管 `web/dist`；`0` = 只提供 API/WS（前后端分离部署） |
 | `SERVER_PORT` `SERVER_HOST` | 18081 / 127.0.0.1 | py 入口；java 用同名变量 |
 | `CORS_ORIGINS` | 关 | 跨域白名单（走反代时不需要） |
 | `SHERPA_ENDPOINT_SILENCE` | 1.2 | builtin ASR 静音判停秒数 |
