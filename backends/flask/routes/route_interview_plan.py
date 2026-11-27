@@ -11,6 +11,7 @@ from models.InterviewPlan import InterviewPlan
 from models.PreparationPack import PreparationPack
 from models.Resume import Resume
 from services.preparation_service import PreparationService
+from utils import abuse_guard
 from utils.auth_security import applicant_required
 from utils.llm_config import get_llm_config, load_project_env
 from utils.llm_client import chat_complete
@@ -76,6 +77,17 @@ def create_plan():
             "plan": _plan_dict(plan),
             "preparation": None,
             "next_action": "attach_resume",
+        }), 201
+    limited = abuse_guard.acquire_llm_for(session["user_id"])
+    if limited:
+        plan.preparation_status = "failed"
+        db.session.commit()
+        return jsonify({
+            "success": True,
+            "plan": _plan_dict(plan),
+            "preparation": None,
+            "next_action": "retry_preparation",
+            "warning": {"code": limited.error_code, "message": limited.message},
         }), 201
     if not current_app.config.get("PREPARATION_LLM_COMPLETE"):
         plan.preparation_status = "generating"
@@ -158,6 +170,9 @@ def generate_preparation(plan_id):
     resume = _owned_resume(plan.resume_id)
     if not resume:
         return jsonify({"success": False, "message": "请先关联一份本人简历，再生成准备包"}), 400
+    limited = abuse_guard.acquire_llm_for(session["user_id"])
+    if limited:
+        return abuse_guard.limited_response(limited)
     if not current_app.config.get("PREPARATION_LLM_COMPLETE"):
         with _PREPARATION_JOBS_LOCK:
             if plan_id in _PREPARATION_JOBS:
@@ -218,6 +233,9 @@ def regenerate_preparation_section(plan_id, pack_id, field):
     resume = _owned_resume(plan.resume_id)
     if not resume:
         return jsonify({"success": False, "message": "请先关联一份本人简历"}), 400
+    limited = abuse_guard.acquire_llm_for(session["user_id"])
+    if limited:
+        return abuse_guard.limited_response(limited)
     try:
         result = PreparationService(_llm_complete()).generate_section(plan, resume, field)
         value = result.get(field)

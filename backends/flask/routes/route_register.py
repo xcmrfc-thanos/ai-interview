@@ -5,6 +5,7 @@ from flask import Blueprint, request, redirect, url_for, flash, jsonify
 from models.Applicant import Applicant
 from models.Company import Company
 from models.User import *  # 确保从models导入db实例和模型类
+from utils import abuse_guard
 from utils.auth_security import hash_password
 
 # 创建子蓝图
@@ -18,6 +19,13 @@ def register():
     password = payload.get('password') or ''
     confirm_password = payload.get('confirm_password') or ''
     role = payload.get('role') or 'applicant'
+    ip = abuse_guard.request_client_ip()
+    limited = abuse_guard.guard.register_blocked(ip)
+    if limited:
+        if wants_json:
+            return abuse_guard.limited_response(limited)
+        flash(limited.message)
+        return redirect(url_for('register'))
 
     if password != confirm_password:
         if wants_json:
@@ -96,6 +104,7 @@ def register():
 
     try:
         db.session.commit()
+        abuse_guard.guard.register_succeeded(ip)
         if wants_json:
             return jsonify({'success': True}), 201
         flash('注册成功！')

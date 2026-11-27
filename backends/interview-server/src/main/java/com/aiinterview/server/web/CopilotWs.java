@@ -524,6 +524,18 @@ public class CopilotWs extends WebSocketUpgrade {
         utterancePayload.put("speaker", effectiveSpeaker);
         utterancePayload.put("reason", decision.reason());
         sendJson(utterancePayload.toJSONString());
+        com.aiinterview.server.AbuseGuard.Limited limited = RouteSupport.acquireLlm(userId);
+        if (limited != null) {
+            // 转写与话轮照常展示，只是不再生成回答
+            JSONObject error = new JSONObject();
+            error.put("event", "error");
+            error.put("session_id", sessionId);
+            error.put("message", limited.message);
+            error.put("error_code", limited.errorCode);
+            error.put("retry_after", limited.retryAfter);
+            sendJson(error.toJSONString());
+            return;
+        }
 
         long turnId;
         try {

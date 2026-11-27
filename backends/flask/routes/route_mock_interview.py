@@ -8,6 +8,7 @@ from models.MockInterview import MockInterview
 from models.MockInterviewTurn import MockInterviewTurn
 from models.Resume import Resume
 from services.mock_interview_service import MockInterviewService
+from utils import abuse_guard
 from utils.auth_security import applicant_required
 from utils.llm_config import get_llm_config, load_project_env
 from utils.llm_client import chat_complete
@@ -29,6 +30,9 @@ def create_mock_interview():
     resume = _owned_resume(plan.resume_id)
     if not resume:
         return jsonify({"success": False, "message": "面试计划未关联可用简历"}), 409
+    limited = abuse_guard.acquire_llm_for(session["user_id"])
+    if limited:
+        return abuse_guard.limited_response(limited)
     try:
         outline = _service().generate_outline(plan, resume)
     except (RuntimeError, ValueError) as error:
@@ -68,6 +72,9 @@ def answer_mock_interview(interview_id):
     answer = str((request.get_json(silent=True) or {}).get("answer") or "").strip()
     if not answer:
         return jsonify({"success": False, "message": "回答不能为空"}), 400
+    limited = abuse_guard.acquire_llm_for(session["user_id"])
+    if limited:
+        return abuse_guard.limited_response(limited)
     turn = MockInterviewTurn.query.filter_by(
         mock_interview_id=interview.mock_interview_id,
         turn_number=interview.current_turn_number,

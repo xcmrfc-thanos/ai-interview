@@ -90,6 +90,9 @@ public final class ReviewRoutes {
             RouteSupport.error(response, 404, "计划不存在");
             return;
         }
+        if (!RouteSupport.acquireLlm(session, response)) {
+            return;
+        }
         JSONObject result;
         try {
             String completion = llm.chat(Arrays.asList(
@@ -192,6 +195,9 @@ public final class ReviewRoutes {
             : com.aiinterview.server.db.ResumeDao.findForUser(((Number) resumeId).longValue(), session.userId);
         if (resume == null) {
             RouteSupport.error(response, 409, "面试计划未关联可用简历");
+            return;
+        }
+        if (!RouteSupport.acquireLlm(session, response)) {
             return;
         }
         JSONObject result;

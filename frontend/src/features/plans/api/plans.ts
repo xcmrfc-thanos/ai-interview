@@ -15,7 +15,11 @@ export type CreatePlanBody = {
 export const plansApi = {
   list: () => api.get<{ plans: Plan[] }>("/api/interview-plans"),
   get: (id: number) => api.get<{ plan: Plan }>(`/api/interview-plans/${id}`),
-  create: (body: CreatePlanBody) => api.post<{ plan: Plan; next_action?: string }>("/api/interview-plans", body),
+  create: (body: CreatePlanBody) =>
+    api.post<{ plan: Plan; next_action?: string; warning?: { code: string; message: string } }>(
+      "/api/interview-plans",
+      body,
+    ),
   update: (id: number, changes: Partial<CreatePlanBody>) => api.patch<{ plan: Plan }>(`/api/interview-plans/${id}`, changes),
   generatePack: (id: number) => api.post(`/api/interview-plans/${id}/preparation`),
   regenerateSection: (id: number, packId: number, field: PackSectionKey) =>

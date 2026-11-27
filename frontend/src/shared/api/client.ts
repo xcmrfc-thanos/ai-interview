@@ -44,9 +44,6 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
     init.body = JSON.stringify(opts.body);
   }
   const res = await fetch(API_BASE + path, init);
-  if (res.status === 401) {
-    throw new UnauthorizedError();
-  }
   const text = await res.text();
   let data: unknown = null;
   if (text) {
@@ -56,17 +53,24 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       data = null;
     }
   }
+  if (res.status === 401) {
+    // 带上后端文案：登录接口的 401 是「邮箱或密码错误」，原先一律显示成「用户未登录」
+    throw new UnauthorizedError(messageOf(data) || undefined);
+  }
   // 部分旧接口校验失败时仍回 200 + success:false：同样按失败处理，避免页面把失败当成功
   const failed = data && typeof data === "object" && (data as { success?: unknown }).success === false;
   if (!res.ok || failed) {
-    let msg = `请求失败（${res.status}）`;
-    if (data && typeof data === "object" && "message" in data) {
-      const m = (data as { message: unknown }).message;
-      if (typeof m === "string" && m) msg = m;
-    }
-    throw new ApiError(res.ok ? 400 : res.status, msg, data);
+    throw new ApiError(res.ok ? 400 : res.status, messageOf(data) || `请求失败（${res.status}）`, data);
   }
   return data as T;
+}
+
+function messageOf(data: unknown): string {
+  if (data && typeof data === "object" && "message" in data) {
+    const m = (data as { message: unknown }).message;
+    if (typeof m === "string") return m;
+  }
+  return "";
 }
 
 export const api = {

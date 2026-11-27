@@ -965,3 +965,21 @@
 - 不兼容变更：占位或过短 `APP_SECRET_KEY` 拒绝启动；非管理员不能改模型配置；网关需令牌或本机连接；Base URL 必须公网 https
 - 遗留：D11 字段差异仍在前端兼容、后端未收敛；Java 不建表；实时链路需真麦克风 + 真会议软件验收
 
+## 记录 52 - 2026-11-27
+
+### 【本次功能】
+防滥用与按用户的 AI 调用配额，三端同一规则（生产配套清单第 1 项：此前三个后端都没有任何限流，自助注册的账号可以无限消耗全站共用的 LLM Key，登录也没有防暴力破解）。
+1) 登录：同一账号 + 来源 IP 15 分钟失败 5 次、同一 IP 失败 30 次即锁定，锁定期间正确密码也拒绝，成功登录清零；注册：同一 IP 每小时最多 5 个账号。
+2) AI 配额：每用户每分钟 20 次、每天 300 次 AI 操作（`LLM_USER_PER_MINUTE` / `LLM_USER_DAILY_LIMIT`，0 = 不限），管理员不受限且只在触顶时才查库；覆盖实时回答、准备包（新建 / 生成 / 区块重生成）、模拟面试出题与评分、简历 AI 分析与优化、复盘（Java）。新建计划与上传简历超限不报错，带 `warning` 并把准备包 / 分析标记失败；实时辅助超限照常完成话轮、随后下发带 `error_code` 的 `error` 事件。
+3) 来源 IP：默认 TCP 对端、回环不计（反代后所有人都是 127.0.0.1，按 IP 计数会一人输错锁住所有人）；`TRUST_PROXY_HEADERS=1` 且对端为回环 / 内网时取 `X-Real-IP`，nginx 示例补 `proxy_set_header X-Real-IP $remote_addr;`。Java 只解析 IP 字面量，避免请求头里的主机名触发 DNS 查询。
+4) 统一 429 契约：`Retry-After` 头 + `error_code`（`RATE_LIMITED` / `LLM_RATE_LIMITED` / `LLM_QUOTA_EXCEEDED`）+ `retry_after`。
+5) 前端：401 带上后端文案（错误密码原先显示成「用户未登录」）；新建计划带 `warning` 时提示原因。
+
+### 【参考文件】
+- `backends/flask/utils/abuse_guard.py` / `backends/interview-server/.../AbuseGuard.java` / `backends/interview-fastapi/app/abuse_guard.py` — 同一规则与常量
+- `docs/api-contract.md` §0 — 429 契约
+
+### 【差距总结】
+- 实际：py 161 / java 127 / fastapi 18 / 网关 9 全绿，tsc + Biome 通过；实测 Flask 与 Java 真实服务：JSON 登录锁定 429 + Retry-After、HTTP 配额 429、Copilot 超配额只报错不回答；无头浏览器登录页逐次文案正确
+- 遗留：计数在进程内存（与 SQLite 单实例一致，重启清零、多实例需 Redis）；注册无邮箱验证 / 验证码，换 IP 仍可批量注册；配额按次数而非 token，用量未持久化、管理员看不到统计
+

@@ -16,6 +16,7 @@ from collections import OrderedDict
 import re
 from datetime import datetime
 from threading import Thread
+from utils import abuse_guard
 from utils.auth_security import safe_upload_name
 from utils.llm_config import get_llm_config, load_project_env
 from utils.llm_client import chat_complete
@@ -186,6 +187,21 @@ def upload_resume():
 
         # 将简历 ID 存储到会话中
         session['resume_id'] = resume_id
+        limited = abuse_guard.acquire_llm_for(user_id)
+        if limited:
+            payload = dict(extraction)
+            payload.update({"analysis_status": "failed", "analysis_error": limited.message})
+            _set_resume_payload(new_resume, payload)
+            return jsonify({
+                'success': True,
+                'message': f'文件已上传，本地关键词已提取；{limited.message}',
+                'file_url': file_path,
+                'resume_id': resume_id,
+                'resume_data': extraction,
+                'status': extraction['status'],
+                'analysis_status': 'failed',
+                'warning': {'code': limited.error_code, 'message': limited.message},
+            }), 201
         _start_resume_analysis(current_app._get_current_object(), resume_id)
         return jsonify({
             'success': True,
@@ -299,6 +315,9 @@ def analyze_resume():
         resume = _resume_for_user(resume_id, user_id)
         if not resume:
             return jsonify({'success': False, 'message': '简历不存在'}), 404
+        limited = abuse_guard.acquire_llm_for(user_id)
+        if limited:
+            return abuse_guard.limited_response(limited)
 
         job = Job.query.filter_by(job_id=job_id).first()
         if not job:

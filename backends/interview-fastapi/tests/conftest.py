@@ -16,3 +16,13 @@ def client(tmp_path):
     Base.metadata.create_all(engine)
     with TestClient(create_app(database_url=url)) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def _reset_abuse_guard():
+    """限流计数在进程内存：每个测试前后清空。"""
+    from app.abuse_guard import guard
+
+    guard.clear()
+    yield
+    guard.clear()

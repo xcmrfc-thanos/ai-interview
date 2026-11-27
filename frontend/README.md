@@ -64,9 +64,11 @@ server {
     location /api/ {
         proxy_pass http://127.0.0.1:18081;
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;   # 配合后端 TRUST_PROXY_HEADERS=1：登录 / 注册限流按真实 IP 计数
     }
     location /ws/ {                       # 实时辅助 WebSocket
         proxy_pass http://127.0.0.1:18081;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -76,6 +78,8 @@ server {
     location / { try_files $uri /index.html; }
 }
 ```
+
+`X-Real-IP` 由 nginx 用 `$remote_addr` 覆盖写入，客户端无法伪造；后端只在设置了 `TRUST_PROXY_HEADERS=1` 且请求来自本机 / 内网（即确实经过反代）时才采用它。
 
 注意：会话基于 Cookie，浏览器同源策略要求前端与 `/api` 同源（即必须走反代），不要让页面跨源直连后端端口。
 （`VITE_API_BASE` + 后端 `CORS_ORIGINS` 仅用于 token 认证场景的实验。）

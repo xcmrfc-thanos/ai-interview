@@ -19,10 +19,7 @@ public final class SettingsRoutes {
 
     /** 全站共用一行配置且持有服务端 API Key：只有管理员能改（规则见 SecurityPolicy）。 */
     static boolean isAdmin(SessionStore.Session session) {
-        java.util.Map<String, Object> user = com.aiinterview.server.db.UserDao.findById(session.userId);
-        String email = user == null ? null : String.valueOf(user.get("email"));
-        return com.aiinterview.server.SecurityPolicy.isAdmin(
-            email, session.userId, com.aiinterview.server.db.UserDao.firstUserId(), System.getenv());
+        return RouteSupport.isAdminUser(session.userId);
     }
 
     static void handleGet(HttpRequest request, HttpResponse response) throws Throwable {

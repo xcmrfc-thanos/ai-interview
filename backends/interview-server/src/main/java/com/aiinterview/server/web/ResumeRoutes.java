@@ -99,15 +99,28 @@ public final class ResumeRoutes {
         JSONObject extraction = ResumeExtractor.extract(target);
         long resumeId = ResumeDao.create(applicantId, target.getAbsolutePath(), safeName,
             extraction.toJSONString());
-        ResumeAnalyzer.start(resumeId);
+        // 超限时上传照常成功（本地提取可用），AI 分析标记失败并说明原因（与 Flask 一致）
+        com.aiinterview.server.AbuseGuard.Limited limited = RouteSupport.acquireLlm(session.userId);
+        if (limited != null) {
+            JSONObject payload = new JSONObject(extraction);
+            payload.put("analysis_status", "failed");
+            payload.put("analysis_error", limited.message);
+            ResumeDao.updateParsedData(resumeId, payload.toJSONString());
+        } else {
+            ResumeAnalyzer.start(resumeId);
+        }
         JSONObject body = new JSONObject();
         body.put("success", true);
-        body.put("message", "文件已上传，本地关键词已提取，AI 分析在后台进行");
+        body.put("message", limited == null ? "文件已上传，本地关键词已提取，AI 分析在后台进行"
+            : "文件已上传，本地关键词已提取；" + limited.message);
         body.put("file_url", target.getAbsolutePath());
         body.put("resume_id", resumeId);
         body.put("resume_data", extraction);
         body.put("status", extraction.getString("status"));
-        body.put("analysis_status", "pending");
+        body.put("analysis_status", limited == null ? "pending" : "failed");
+        if (limited != null) {
+            body.put("warning", new JSONObject().fluentPut("code", limited.errorCode).fluentPut("message", limited.message));
+        }
         RouteSupport.json(response, 201, body);
     }
 

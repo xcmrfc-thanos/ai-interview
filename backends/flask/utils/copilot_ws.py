@@ -23,6 +23,7 @@ from services.context_service import ContextService
 from services.copilot_stream import CopilotStream
 from services.sherpa_asr_client import create_asr_client
 from services.utterance_service import UtteranceService
+from utils import abuse_guard
 from utils.llm_client import chat_complete
 
 
@@ -203,6 +204,16 @@ def register_copilot_ws(app):
                 "speaker": speaker,
                 "reason": decision.get("reason", "question_feature"),
             })
+            limited = abuse_guard.acquire_llm_for(user_id)
+            if limited:
+                # 转写与话轮照常展示，只是不再生成回答
+                send("error", {
+                    "session_id": record.session_id,
+                    "message": limited.message,
+                    "error_code": limited.error_code,
+                    "retry_after": limited.retry_after,
+                })
+                return
             context = context_service.build_answer_context(record, decision["text"])
             record.current_turn_number += 1
             turn = CopilotTurn(

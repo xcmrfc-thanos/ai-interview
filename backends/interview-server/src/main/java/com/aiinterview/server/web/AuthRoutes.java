@@ -1,5 +1,6 @@
 package com.aiinterview.server.web;
 
+import com.aiinterview.server.AbuseGuard;
 import com.aiinterview.server.db.PasswordHash;
 import com.aiinterview.server.db.UserDao;
 import tech.smartboot.feat.core.common.Cookie;
@@ -62,13 +63,25 @@ public final class AuthRoutes {
         return nvl(request.getParameter(key));
     }
 
-    private static void handleLogin(HttpRequest request, HttpResponse response) throws Throwable {
+    static void handleLogin(HttpRequest request, HttpResponse response) throws Throwable {
         boolean json = isJsonRequest(request);
         com.alibaba.fastjson2.JSONObject body = json ? bodyJson(request) : null;
         String email = param(request, body, "email");
         String password = param(request, body, "password");
+        String ip = RouteSupport.clientIp(request);
+        // 先判锁定再校验密码：锁定期间连正确密码也拒绝，否则暴力破解可以继续试
+        AbuseGuard.Limited limited = AbuseGuard.GUARD.loginBlocked(email, ip);
+        if (limited != null) {
+            if (json) {
+                RouteSupport.limited(response, limited);
+                return;
+            }
+            redirect(response, "/loginView?message=" + encode(limited.message));
+            return;
+        }
         Map<String, Object> user = email.isEmpty() ? null : UserDao.findByEmail(email);
         if (user == null || !PasswordHash.verify(str(user.get("password")), password)) {
+            AbuseGuard.GUARD.loginFailed(email, ip);
             if (json) {
                 RouteSupport.error(response, 401, "邮箱或密码错误");
                 return;
@@ -76,6 +89,7 @@ public final class AuthRoutes {
             redirect(response, "/loginView?message=" + encode("邮箱或密码错误"));
             return;
         }
+        AbuseGuard.GUARD.loginSucceeded(email, ip);
         // 弱哈希升级（明文/历史格式 → scrypt）
         String stored = str(user.get("password"));
         if (PasswordHash.needsUpgrade(stored)) {
@@ -119,6 +133,16 @@ public final class AuthRoutes {
         if (!"applicant".equals(role) && !"company".equals(role)) {
             role = "applicant";
         }
+        String ip = RouteSupport.clientIp(request);
+        AbuseGuard.Limited limited = AbuseGuard.GUARD.registerBlocked(ip);
+        if (limited != null) {
+            if (json) {
+                RouteSupport.limited(response, limited);
+                return;
+            }
+            redirect(response, "/registerView?message=" + encode(limited.message));
+            return;
+        }
         if (!password.equals(confirm)) {
             if (json) {
                 RouteSupport.error(response, 400, "两次输入的密码不一致");
@@ -136,6 +160,7 @@ public final class AuthRoutes {
             return;
         }
         long userId = UserDao.createUser(email, PasswordHash.hash(password), role);
+        AbuseGuard.GUARD.registerSucceeded(ip);
         if ("applicant".equals(role)) {
             String fullName = param(request, body, "full_name");
             String gender = param(request, body, "gender");

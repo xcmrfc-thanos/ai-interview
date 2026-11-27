@@ -59,11 +59,16 @@ export function PlanListPage() {
           .filter(Boolean),
       });
       setCreating(false);
-      toast.success(
-        data.plan.resume_id
-          ? `已创建「${data.plan.company_name}」的计划，准备包生成中`
-          : `已创建「${data.plan.company_name}」的计划；关联简历后即可生成准备包`,
-      );
+      if (data.warning) {
+        // 计划已创建，但准备包没有开始生成（如 AI 调用次数已达上限）
+        toast.info(`已创建「${data.plan.company_name}」的计划；${data.warning.message}`);
+      } else {
+        toast.success(
+          data.plan.resume_id
+            ? `已创建「${data.plan.company_name}」的计划，准备包生成中`
+            : `已创建「${data.plan.company_name}」的计划；关联简历后即可生成准备包`,
+        );
+      }
     } catch (err) {
       const message = errorMessage(err, "创建失败，请稍后重试");
       setError(message);

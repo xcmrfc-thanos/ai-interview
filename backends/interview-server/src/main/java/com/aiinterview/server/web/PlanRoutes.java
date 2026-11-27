@@ -108,6 +108,19 @@ public final class PlanRoutes {
                 .fluentPut("next_action", "attach_resume").toJSONString());
             return;
         }
+        com.aiinterview.server.AbuseGuard.Limited limited = RouteSupport.acquireLlm(session.userId);
+        if (limited != null) {
+            PlanDao.setPlanPreparationStatus(planId, "failed");
+            RouteSupport.ok(response, new JSONObject()
+                .fluentPut("success", true)
+                .fluentPut("plan", planDict(PlanDao.findPlan(planId, session.userId), false))
+                .fluentPut("preparation", null)
+                .fluentPut("next_action", "retry_preparation")
+                .fluentPut("warning", new JSONObject()
+                    .fluentPut("code", limited.errorCode)
+                    .fluentPut("message", limited.message)).toJSONString());
+            return;
+        }
         startPreparation(planId);
         RouteSupport.ok(response, new JSONObject()
             .fluentPut("success", true)
@@ -212,6 +225,9 @@ public final class PlanRoutes {
             RouteSupport.error(response, 400, "请先关联一份本人简历，再生成准备包");
             return;
         }
+        if (!RouteSupport.acquireLlm(session, response)) {
+            return;
+        }
         startPreparation(planId);
         RouteSupport.ok(response, new JSONObject()
             .fluentPut("success", true)
@@ -314,6 +330,9 @@ public final class PlanRoutes {
         }
         if (preparationService == null) {
             RouteSupport.error(response, 503, "LLM 未配置，无法重生成");
+            return;
+        }
+        if (!RouteSupport.acquireLlm(session, response)) {
             return;
         }
         startPreparation(planId);

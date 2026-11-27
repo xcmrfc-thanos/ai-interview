@@ -3,6 +3,7 @@ from flask import request, redirect, url_for, session, flash, jsonify, Blueprint
 from models.Applicant import Applicant
 from models.User import User
 from models import db
+from utils import abuse_guard
 from utils.auth_security import hash_password, password_needs_upgrade, verify_password
 
 login_bp = Blueprint('login', __name__)
@@ -20,9 +21,18 @@ def login():
         payload = request.get_json(silent=True) or request.form
         email = (payload.get('email') or '').strip()
         password = payload.get('password') or ''
+        ip = abuse_guard.request_client_ip()
+        # 先判锁定再校验密码：锁定期间连正确密码也拒绝，否则暴力破解可以继续试
+        limited = abuse_guard.guard.login_blocked(email, ip)
+        if limited:
+            if wants_json:
+                return abuse_guard.limited_response(limited)
+            flash(limited.message)
+            return redirect('/login')
         user = User.query.filter_by(email=email).first()
 
         if user and verify_password(user.password, password):
+            abuse_guard.guard.login_succeeded(email, ip)
             if password_needs_upgrade(user.password):
                 user.password = hash_password(password)
                 db.session.commit()
@@ -45,6 +55,7 @@ def login():
                 flash('企业端暂未开放，请使用求职者账号登录')
                 return redirect('/login')
         else:
+            abuse_guard.guard.login_failed(email, ip)
             if wants_json:
                 return jsonify({'success': False, 'message': '邮箱或密码错误'}), 401
             flash('Invalid email or password')

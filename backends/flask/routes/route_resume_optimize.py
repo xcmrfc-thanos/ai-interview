@@ -9,6 +9,7 @@ from models.InterviewPlan import InterviewPlan
 from models.Resume import Resume
 from models.ResumeOptimization import ResumeOptimization
 from services.resume_optimize_service import ResumeOptimizeService
+from utils import abuse_guard
 from utils.auth_security import applicant_required
 from utils.llm_config import get_llm_config, get_llm_timeout, load_project_env
 from utils.llm_client import chat_complete
@@ -30,6 +31,9 @@ def generate_optimization():
     resume = _owned_resume(plan.resume_id)
     if not resume:
         return jsonify({"success": False, "message": "面试计划未关联可用简历"}), 409
+    limited = abuse_guard.acquire_llm_for(session["user_id"])
+    if limited:
+        return abuse_guard.limited_response(limited)
     try:
         result = _service().generate(plan, resume)
     except OpenAIError as error:

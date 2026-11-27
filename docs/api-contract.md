@@ -16,7 +16,10 @@
 - Base URL：开发态 `http://127.0.0.1:18081`（Java）或 `http://127.0.0.1:5000`（Python），Vite dev 经 proxy 无感。
 - 成功响应：HTTP 200/201/202 + `{"success": true, ...业务字段}`（业务字段可省 success，见各条；新实现一律带 success）。
 - 错误响应：`{"success": false, "message": "<中文文案>"}` + 语义状态码：
-  - 400 参数缺失/非法；401 未登录；403 越权；404 不存在；409 状态冲突；503 依赖不可用（LLM/ASR/评分解析）。
+  - 400 参数缺失/非法；401 未登录；403 越权；404 不存在；409 状态冲突；429 频率或配额超限；503 依赖不可用（LLM/ASR/评分解析）。
+- 429：响应头 `Retry-After: <秒>`，响应体额外带 `error_code` 与 `retry_after`（秒）。三端同一规则（实现：Flask `utils/abuse_guard.py` / Java `AbuseGuard` / FastAPI `app/abuse_guard.py`）：
+  - `RATE_LIMITED`：登录同一账号 + 来源 IP 15 分钟失败 5 次、同一 IP 15 分钟失败 30 次即锁定（锁定期间正确密码也拒绝，成功登录清零）；同一 IP 每小时最多注册 5 个账号。来源 IP 取 TCP 对端，回环不计；`TRUST_PROXY_HEADERS=1` 且对端为回环 / 内网时取 `X-Real-IP`。
+  - `LLM_RATE_LIMITED` / `LLM_QUOTA_EXCEEDED`：每用户每分钟 `LLM_USER_PER_MINUTE`（默认 20）、每天 `LLM_USER_DAILY_LIMIT`（默认 300）次 AI 操作，管理员不受限。新建计划与上传简历时超限不报错：计划 / 简历照常创建，响应带 `warning: {code, message}`，准备包或 AI 分析标记 `failed`；实时辅助超限时话轮照常下发 `utterance_completed`，随后发 `error` 事件（带 `error_code`），不生成回答。
 - 分页：本期列表接口不分页（个人版数据量），预留 `?limit=&offset=` 扩展位。
 - 时间：ISO-8601 字符串（`2026-09-05T12:00:00`）。
 - 鉴权：登录后后端下发 HttpOnly 会话 Cookie（实现名可不同：Java `ai_session` / Flask `session`）；未登录访问 API → 401 JSON；未登录访问页面路由 → 302 `/login`。
@@ -48,8 +51,8 @@
 
 | 方法+路径 | 鉴权 | 请求 | 响应 |
 |---|---|---|---|
-| POST `/api/register` | 无 | JSON：`email`*、`password`*、`confirm_password`*、`role`(默认 applicant)、`full_name`、`gender`、`birthdate`、`education_level`、`work_years`、`expected_position`、`expected_salary` | 201 `{success}`；错误 400 `{message}` |
-| POST `/api/login` | 无 | JSON：`email`*、`password`*、`remember?` | 200 `{success, role:"applicant"}`；失败 401 `{message:"邮箱或密码错误"}` |
+| POST `/api/register` | 无 | JSON：`email`*、`password`*、`confirm_password`*、`role`(默认 applicant)、`full_name`、`gender`、`birthdate`、`education_level`、`work_years`、`expected_position`、`expected_salary` | 201 `{success}`；错误 400 `{message}`；429 注册过于频繁 |
+| POST `/api/login` | 无 | JSON：`email`*、`password`*、`remember?` | 200 `{success, role:"applicant"}`；失败 401 `{message:"邮箱或密码错误"}`；429 失败次数过多已锁定 |
 | POST `/api/logout` | 无 | - | 200 `{success}` |
 | GET `/api/check_role` | 可选 | - | 200 `{success, role}` / 401 |
 
@@ -144,7 +147,7 @@
 | `ending` | `{session_id}`（end 排水开始） |
 | `paused` / `resumed` / `ended` | `{session_id?}` |
 | `speaker_changed` | `{session_id, speaker, source}` |
-| `error` | `{session_id?, message}` |
+| `error` | `{session_id?, message, error_code?, retry_after?}`（AI 调用超限时 `error_code` 为 `LLM_RATE_LIMITED` / `LLM_QUOTA_EXCEEDED`） |
 
 会话语义：断连 ≤30s 内重连同 session → `reconnected` 并恢复话轮/版本；`copilot_end` → `ending` → 等待在途回答落库（≤5s 硬超时）→ `ended`。迟到 generation 事件由客户端按 turn_id/generation_id 屏蔽。
 

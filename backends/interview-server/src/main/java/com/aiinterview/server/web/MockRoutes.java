@@ -63,6 +63,9 @@ public final class MockRoutes {
             RouteSupport.error(response, 409, "面试计划未关联可用简历");
             return;
         }
+        if (!RouteSupport.acquireLlm(session, response)) {
+            return;
+        }
         JSONObject resumePayload = RouteSupport.parsePayload(resume.get("parsed_data"));
         JSONArray outline = service.generateOutline(plan, resumePayload);
         long interviewId = MockDao.createInterview(session.userId, planId, outline.toJSONString());
@@ -118,6 +121,9 @@ public final class MockRoutes {
         Map<String, Object> turn = MockDao.findTurn(interviewId, turnNumber);
         if (turn == null) {
             RouteSupport.error(response, 409, "当前轮次不存在，请重新开始模拟面试");
+            return;
+        }
+        if (!RouteSupport.acquireLlm(session, response)) {
             return;
         }
         long planId = ((Number) interview.get("plan_id")).longValue();

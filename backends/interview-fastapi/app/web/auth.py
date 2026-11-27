@@ -6,10 +6,11 @@ import os
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app import abuse_guard
 from app.auth.deps import DbSession, current_session
 from app.auth.session_store import SESSION_COOKIE, SESSION_TTL_SECONDS, session_store
 from app.db.models import Applicant, User
@@ -77,11 +78,15 @@ def _as_int(value: Any, default: int = 0) -> int:
 
 
 @router.post("/register")
-def register(body: RegisterBody, db: DbSession, response: Response):
+def register(body: RegisterBody, db: DbSession, request: Request, response: Response):
     email = (body.email or "").strip()
     password = body.password or ""
     confirm = body.confirm_password or ""
     role = body.role or "applicant"
+    ip = abuse_guard.request_client_ip(request)
+    limited = abuse_guard.guard.register_blocked(ip)
+    if limited:
+        return abuse_guard.limited_body(response, limited)
 
     if password != confirm:
         return _fail(response, 400, "两次输入的密码不一致")
@@ -123,17 +128,25 @@ def register(body: RegisterBody, db: DbSession, response: Response):
         )
     )
     db.flush()
+    abuse_guard.guard.register_succeeded(ip)
     response.status_code = 201
     return {"success": True}
 
 
 @router.post("/login")
-def login(body: LoginBody, db: DbSession, response: Response):
+def login(body: LoginBody, db: DbSession, request: Request, response: Response):
     email = (body.email or "").strip()
     password = body.password or ""
+    ip = abuse_guard.request_client_ip(request)
+    # 先判锁定再校验密码：锁定期间连正确密码也拒绝，否则暴力破解可以继续试
+    limited = abuse_guard.guard.login_blocked(email, ip)
+    if limited:
+        return abuse_guard.limited_body(response, limited)
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(user.password, password):
+        abuse_guard.guard.login_failed(email, ip)
         return _fail(response, 401, "邮箱或密码错误")
+    abuse_guard.guard.login_succeeded(email, ip)
     if user.role != "applicant":
         return _fail(response, 403, "企业端暂未开放，请使用求职者账号登录")
 

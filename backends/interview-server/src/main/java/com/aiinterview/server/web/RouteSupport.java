@@ -1,5 +1,6 @@
 package com.aiinterview.server.web;
 
+import com.aiinterview.server.AbuseGuard;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import tech.smartboot.feat.core.common.HttpStatus;
@@ -59,6 +60,42 @@ public final class RouteSupport {
      */
     public static void error(HttpResponse response, int status, String message) throws Throwable {
         json(response, status, "{\"success\":false,\"message\":" + JSON.toJSONString(message) + "}");
+    }
+
+    /** 429 + Retry-After + 统一错误体（含 error_code / retry_after），规则见 AbuseGuard。 */
+    public static void limited(HttpResponse response, AbuseGuard.Limited limited) throws Throwable {
+        response.setHeader("Retry-After", String.valueOf(limited.retryAfter));
+        json(response, 429, limited.body());
+    }
+
+    /** 限流用的来源 IP；null = 不计 IP 维度（回环直连）。 */
+    public static String clientIp(HttpRequest request) {
+        java.net.InetSocketAddress remote = request.getRemoteAddress();
+        String literal = remote == null || remote.getAddress() == null ? null : remote.getAddress().getHostAddress();
+        return AbuseGuard.clientIp(literal, request::getHeader, System.getenv());
+    }
+
+    /** 计一次该用户的 AI 操作；超限返回 Limited，否则 null。 */
+    public static AbuseGuard.Limited acquireLlm(long userId) {
+        return AbuseGuard.GUARD.acquireLlm(userId, () -> isAdminUser(userId));
+    }
+
+    /** 路由用：超限时写 429 并返回 false。 */
+    public static boolean acquireLlm(SessionStore.Session session, HttpResponse response) throws Throwable {
+        AbuseGuard.Limited limited = acquireLlm(session.userId);
+        if (limited == null) {
+            return true;
+        }
+        limited(response, limited);
+        return false;
+    }
+
+    /** 管理员判断（规则见 SecurityPolicy.isAdmin）：两次查库，只在需要时调用。 */
+    public static boolean isAdminUser(long userId) {
+        Map<String, Object> user = com.aiinterview.server.db.UserDao.findById(userId);
+        String email = user == null ? null : String.valueOf(user.get("email"));
+        return com.aiinterview.server.SecurityPolicy.isAdmin(
+            email, userId, com.aiinterview.server.db.UserDao.firstUserId(), System.getenv());
     }
 
     /** Map → JSONObject（替换手写 entry 循环）。 */

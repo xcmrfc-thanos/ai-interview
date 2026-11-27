@@ -16,3 +16,15 @@ import tempfile
 
 _TEST_DB_DIR = tempfile.mkdtemp(prefix="ai-interview-tests-")
 os.environ["AI_INTERVIEW_DATABASE_URL"] = f"sqlite:///{_TEST_DB_DIR}/test.db"
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _reset_abuse_guard():
+    """限流 / 配额计数在进程内存：每个测试前后清空，避免用例之间互相影响。"""
+    from utils.abuse_guard import guard
+
+    guard.clear()
+    yield
+    guard.clear()
