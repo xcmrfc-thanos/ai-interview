@@ -20,7 +20,7 @@ export function ScoreRing({
         style={{
           width: size,
           height: size,
-          background: `conic-gradient(var(--primary) ${clamped}%, var(--subtle) 0)`,
+          background: `conic-gradient(var(--primary) ${clamped}%, var(--muted) 0)`,
         }}
       >
         <div className="absolute inset-1.5 flex items-center justify-center rounded-full bg-card">

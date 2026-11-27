@@ -36,12 +36,12 @@ const KIND_MAP: Record<string, "neutral" | "primary" | "info" | "success" | "war
   needs_review: "warning",
   outdated: "danger",
   confirmed: "success",
-  generating: "info",
+  generating: "primary",
   archived: "neutral",
   completed: "success",
   failed: "danger",
   none: "neutral",
-  pending: "info",
+  pending: "neutral",
 };
 
 const LABEL_MAP: Record<string, string> = {

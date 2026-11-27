@@ -3,8 +3,9 @@
 
 /* =============================================================
    设计 token 唯一来源（结构参照 OpenModel frontend-console spec-fec-design-tokens）
-   - 中性色是一条色相固定（h 200）的明度阶梯；面色不用 alpha，只有文字色由墨色派生透明度
-   - 品牌色 = 蓝绿 teal（h 185）。实色 token 只做填充，文字 / 链接 / 描边用 -text / -border 阶
+   - 中性色是一条近乎无彩（c 0.004，h 286）的明度阶梯：底色不带色偏；面色不用 alpha，只有文字色由墨色派生透明度
+   - 品牌色 = 靛蓝 indigo（h 272）。实色 token 只做填充，文字 / 链接 / 描边用 -text / -border 阶
+   - 信息色移到天蓝（h 235），与品牌靛蓝拉开色相，避免状态徽章与主操作混淆
    - 边框表结构，阴影只表悬浮：overlay / modal / raise 三种配方，不做悬停抬升
    - 亮暗差异只在 token 层完成，业务组件不写 dark: 颜色类
    ============================================================= */
@@ -14,7 +15,7 @@
 :root {
   color-scheme: light;
 
-  --ink: oklch(0.22 0.012 200);
+  --ink: oklch(0.21 0.004 286);
 
   --background: oklch(1 0 0);
   --foreground: var(--ink);
@@ -23,25 +24,25 @@
   --card-foreground: var(--ink);
   --popover: var(--card);
   --popover-foreground: var(--ink);
-  --muted: oklch(0.97 0.004 200);
+  --muted: oklch(0.967 0.004 286);
   --muted-foreground: oklch(from var(--ink) l c h / 66%);
   --faint-foreground: oklch(from var(--ink) l c h / 50%);
   --secondary: var(--muted);
   --secondary-foreground: var(--ink);
-  --secondary-hover: oklch(0.935 0.005 200);
+  --secondary-hover: oklch(0.93 0.004 286);
   --accent: var(--muted);
   --accent-foreground: var(--ink);
   /* 同组选中态比 hover 再深一阶，悬停时仍能分辨当前项 */
-  --selected: oklch(0.945 0.006 200);
-  --border: oklch(0.92 0.005 200);
-  --border-strong: oklch(0.86 0.006 200);
-  --input: oklch(0.86 0.006 200);
+  --selected: oklch(0.945 0.004 286);
+  --border: oklch(0.92 0.004 286);
+  --border-strong: oklch(0.87 0.004 286);
+  --input: oklch(0.87 0.004 286);
   --ring: var(--primary-text);
   --placeholder: oklch(from var(--ink) l c h / 48%);
 
-  --primary: oklch(0.6 0.105 185);
+  --primary: oklch(0.52 0.19 272);
   --primary-foreground: oklch(1 0 0);
-  --primary-text: oklch(0.5 0.09 185);
+  --primary-text: oklch(0.49 0.19 272);
   --primary-border: var(--primary-text);
   --primary-soft: oklch(from var(--primary) l c h / 10%);
   --primary-hover: oklch(from var(--primary) calc(l - 0.04) c h);
@@ -59,11 +60,11 @@
   --warning-accent: oklch(0.72 0.15 78);
   --warning-text: oklch(0.53 0.11 78);
   --warning-soft: oklch(from var(--warning-accent) l c h / 10%);
-  --info-accent: oklch(0.56 0.2 262);
-  --info-text: oklch(0.52 0.19 262);
+  --info-accent: oklch(0.62 0.14 235);
+  --info-text: oklch(0.5 0.12 238);
   --info-soft: oklch(from var(--info-accent) l c h / 10%);
 
-  --sidebar: oklch(0.985 0.003 200);
+  --sidebar: oklch(0.985 0.002 286);
 
   /* 拉丁字形用 Plus Jakarta Sans（同 OpenModel）；中文走系统无衬线字体。
      不打包 Noto Sans SC 网络字体：它会给首屏 CSS 增加 108KB @font-face、首页额外下载约 780KB 字体分片 */
@@ -81,23 +82,24 @@
 .dark {
   color-scheme: dark;
 
-  --ink: oklch(0.955 0.005 200);
+  --ink: oklch(0.96 0.004 286);
 
-  --background: oklch(0.205 0.008 200);
-  --card: oklch(0.232 0.009 200);
-  --popover: oklch(0.27 0.01 200);
-  --muted: oklch(0.3 0.01 200);
-  --secondary-hover: oklch(0.35 0.011 200);
-  --selected: oklch(0.33 0.011 200);
-  --border: oklch(0.33 0.01 200);
-  --border-strong: oklch(0.41 0.011 200);
-  --input: oklch(0.42 0.011 200);
+  --background: oklch(0.2 0.004 286);
+  --card: oklch(0.225 0.004 286);
+  --popover: oklch(0.265 0.005 286);
+  --muted: oklch(0.29 0.005 286);
+  --secondary-hover: oklch(0.34 0.006 286);
+  --selected: oklch(0.32 0.006 286);
+  --border: oklch(0.31 0.005 286);
+  --border-strong: oklch(0.39 0.006 286);
+  --input: oklch(0.4 0.006 286);
 
-  --primary: oklch(0.72 0.11 185);
-  --primary-foreground: oklch(0.2 0.03 190);
-  --primary-text: oklch(0.79 0.1 185);
+  /* 白字需 ≥4.5:1：L 0.55 时 5.08:1；悬停只提亮 0.03（≈4.5:1） */
+  --primary: oklch(0.55 0.17 274);
+  --primary-foreground: oklch(1 0 0);
+  --primary-text: oklch(0.76 0.12 274);
   --primary-soft: oklch(from var(--primary) l c h / 14%);
-  --primary-hover: oklch(from var(--primary) calc(l + 0.04) c h);
+  --primary-hover: oklch(from var(--primary) calc(l + 0.03) c h);
 
   --destructive: oklch(0.68 0.16 22);
   --destructive-foreground: oklch(0.21 0.01 22);
@@ -111,11 +113,11 @@
   --warning-accent: oklch(0.79 0.15 80);
   --warning-text: var(--warning-accent);
   --warning-soft: oklch(from var(--warning-accent) l c h / 14%);
-  --info-accent: oklch(0.73 0.14 262);
+  --info-accent: oklch(0.76 0.11 235);
   --info-text: var(--info-accent);
   --info-soft: oklch(from var(--info-accent) l c h / 14%);
 
-  --sidebar: oklch(0.185 0.008 200);
+  --sidebar: oklch(0.18 0.004 286);
 
   /* 暗色阴影保持纯黑，只加不透明度（墨色派生会变成白色辉光） */
   --shadow-overlay: 0 4px 12px oklch(0 0 0 / 40%);

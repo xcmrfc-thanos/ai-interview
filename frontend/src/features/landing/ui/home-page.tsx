@@ -189,7 +189,7 @@ export function HomePage() {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {loggedIn ? (
-              <Button asChild size="sm">
+              <Button asChild size="sm" variant="outline">
                 <Link to="/applicant/workspace">进入工作台</Link>
               </Button>
             ) : (
@@ -197,7 +197,7 @@ export function HomePage() {
                 <Button asChild variant="ghost" size="sm">
                   <Link to="/login">登录</Link>
                 </Button>
-                <Button asChild size="sm">
+                <Button asChild size="sm" variant="outline">
                   <Link to="/register">免费开始</Link>
                 </Button>
               </>
