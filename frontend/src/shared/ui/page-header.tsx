@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Badge } from "@/shared/ui/badge";
 
 export function PageHeader({
@@ -10,14 +10,10 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
 }) {
-  // 内页统一在此设置浏览器标签标题
-  useEffect(() => {
-    document.title = `${title} · 面试 Copilot`;
-  }, [title]);
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-5 md:px-6">
+    <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 md:px-6 md:pt-6">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold leading-tight tracking-tight">{title}</h1>
+        <h1 className="text-xl font-semibold leading-tight">{title}</h1>
         {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex items-center gap-2">{actions}</div> : null}

@@ -117,7 +117,7 @@ export function MockInterviewPage() {
         : "";
 
   return (
-    <div className="relative flex h-[calc(100vh-3.5rem)] flex-col" data-testid="mock-workspace">
+    <div className="relative flex h-[calc(100dvh-6.125rem)] flex-col md:h-dvh" data-testid="mock-workspace">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-sm font-medium">
@@ -179,7 +179,7 @@ export function MockInterviewPage() {
               </p>
             ) : null}
             {evaluation ? (
-              <Card className="animate-rise border-primary/40">
+              <Card className="border-primary-border">
                 <CardContent className="flex flex-col gap-3 py-3">
                   {/* 综合评分用 ScoreRing，分维评分用 Progress + 分数 */}
                   <div className="flex items-center gap-4">
@@ -205,7 +205,7 @@ export function MockInterviewPage() {
               <>
                 <div className="text-sm font-medium">历史回答</div>
                 {(interview?.turns ?? []).map((t) => (
-                  <div key={t.turn_id} className="animate-rise rounded-md border border-border p-3 text-sm">
+                  <div key={t.turn_id} className="rounded-md border border-border p-3 text-sm">
                     <div className="font-medium">
                       Q{t.turn_number}：{t.question}
                     </div>
@@ -227,7 +227,7 @@ export function MockInterviewPage() {
 
       {ended ? (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-overlay" data-testid="mock-closure">
-          <Card className="w-full max-w-sm p-6 text-center shadow-lg">
+          <Card className="w-full max-w-sm p-6 text-center shadow-modal">
             <PhoneOff className="mx-auto mb-3 size-8 text-primary" />
             <h2 className="text-lg font-semibold">模拟面试已结束</h2>
             <p className="mt-1 text-sm text-muted-foreground">生成复盘，汇总问题、评分与下一步任务。</p>
@@ -270,7 +270,7 @@ function ScoreRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="w-16 shrink-0 text-xs text-muted-foreground">{label}</span>
-      <Progress value={value} gradient={false} className="flex-1" ariaLabel={`${label} ${value} 分`} />
+      <Progress value={value} className="flex-1" ariaLabel={`${label} ${value} 分`} />
       <span className={cn("w-7 text-right text-xs font-semibold tabular-nums", tone)}>{value}</span>
     </div>
   );

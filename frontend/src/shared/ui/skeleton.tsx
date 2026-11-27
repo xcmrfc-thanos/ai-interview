@@ -1,13 +1,13 @@
 import { cn } from "@/shared/lib/utils";
 
 function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("animate-pulse rounded-lg bg-subtle", className)} {...props} />;
+  return <div className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />;
 }
 
 /** 卡片形状骨架：头像底座 + 文本行，列表页/行列表加载态统一使用（替代两根光条） */
 function CardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("rounded-xl border border-border bg-card p-4", className)} aria-hidden>
+    <div className={cn("rounded-lg border border-border bg-card p-4", className)} aria-hidden>
       <div className="flex items-center gap-3">
         <Skeleton className="size-9 rounded-lg" />
         <div className="flex-1 space-y-2">

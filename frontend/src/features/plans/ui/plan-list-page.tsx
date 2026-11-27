@@ -68,7 +68,7 @@ export function PlanListPage() {
         title="面试计划"
         description="集中维护公司、岗位、JD 与简历，作为准备包和实战的统一上下文。"
         actions={
-          <Button variant="gradient" onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating(true)}>
             <Plus />
             新建计划
           </Button>
@@ -92,24 +92,24 @@ export function PlanListPage() {
             title="还没有面试计划"
             description="创建第一个计划，开始准备包与实战闭环。"
             action={
-              <Button variant="gradient" onClick={() => setCreating(true)}>
+              <Button onClick={() => setCreating(true)}>
                 <Plus />
                 新建计划
               </Button>
             }
           />
         ) : (
-          <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {plans.map((plan) => (
               <Link
                 key={plan.plan_id}
                 to={`/applicant/interview-plans/${plan.plan_id}`}
-                className="group flex flex-col rounded-xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                className="group flex flex-col rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-accent"
               >
                 <div className="flex items-start gap-3">
                   <Avatar name={plan.company_name} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium transition-colors group-hover:text-primary">
+                    <div className="truncate font-medium">
                       {plan.company_name}
                     </div>
                     <div className="mt-0.5 truncate text-sm text-muted-foreground">{plan.position_name}</div>
@@ -130,7 +130,7 @@ export function PlanListPage() {
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs text-faint">
                   <span>{plan.level || "未设级别"}</span>
-                  <span className="flex items-center gap-1 transition-colors group-hover:text-primary">
+                  <span className="flex items-center gap-1 transition-colors group-hover:text-foreground">
                     查看详情
                     <ArrowRight className="size-3.5" aria-hidden />
                   </span>

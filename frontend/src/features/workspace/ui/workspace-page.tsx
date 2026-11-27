@@ -55,24 +55,19 @@ export function WorkspacePage() {
     <>
       <PageHeader title="工作台" description="围绕同一份岗位、JD 与简历完成准备、实战与复盘。" />
       <div className="flex flex-col gap-4 px-4 py-5 md:px-6">
-        {/* 欢迎条：品牌 moment */}
-        <div className="relative overflow-hidden rounded-xl border border-border bg-card p-5">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full opacity-[0.12] blur-3xl"
-            style={{ background: "radial-gradient(circle, var(--primary) 0%, transparent 65%)" }}
-          />
+        {/* 欢迎条：当前任务优先（下一站 + 唯一主行动） */}
+        <div className="rounded-lg border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-primary-text">
                 <Sparkles className="size-3.5" aria-hidden />
                 {greeting()}，准备上场
               </p>
-              <p className="mt-1.5 text-lg font-semibold tracking-tight">
+              <p className="mt-1.5 text-lg font-semibold">
                 {latest ? (
                   <>
                     下一站：
-                    <span className="text-brand-gradient">
+                    <span className="text-primary-text">
                       {latest.company_name} · {latest.position_name}
                     </span>
                   </>
@@ -81,7 +76,7 @@ export function WorkspacePage() {
                 )}
               </p>
             </div>
-            <Button asChild variant="gradient">
+            <Button asChild>
               <Link to={latest ? `/applicant/copilot?plan_id=${latest.plan_id}` : "/applicant/interview-plans"}>
                 {latest ? "进入实时辅助" : "去创建计划"}
                 <ArrowRight />
@@ -91,7 +86,7 @@ export function WorkspacePage() {
         </div>
 
         {/* 数据概览 */}
-        <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {loading ? (
             [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)
           ) : (
@@ -110,16 +105,16 @@ export function WorkspacePage() {
         </div>
 
         {/* 行动入口 */}
-        <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ENTRY_CARDS.map((card) => {
             const Icon = card.icon;
             return (
               <Link
                 key={card.title}
                 to={entryTo(card, latest)}
-                className="group rounded-xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                className="group rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-accent"
               >
-                <span className="flex size-10 items-center justify-center rounded-lg bg-primary-soft text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <span className="flex size-9 items-center justify-center rounded-md bg-primary-soft text-primary-text">
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <div className="mt-3 font-medium">{card.title}</div>

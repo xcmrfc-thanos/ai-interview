@@ -78,7 +78,7 @@ function useDemoTypewriter() {
 function DemoPanel() {
   const step = useDemoTypewriter();
   return (
-    <div className="relative rounded-xl border border-border bg-card shadow-lg">
+    <div className="relative rounded-xl border border-border bg-card shadow-overlay">
       <div className="flex items-center justify-between border-b border-border px-5 py-3">
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Briefcase className="size-3.5 text-primary" aria-hidden />
@@ -102,11 +102,11 @@ function DemoPanel() {
               key={turn.who}
               className={`max-w-[92%] rounded-lg px-4 py-2.5 text-sm leading-relaxed ${
                 turn.mine
-                  ? "self-end bg-primary/15 text-foreground"
-                  : "self-start bg-subtle text-foreground"
+                  ? "self-end bg-primary-soft text-foreground"
+                  : "self-start bg-muted text-foreground"
               }`}
             >
-              <b className="mb-0.5 block text-xs text-primary">{turn.who}</b>
+              <b className="mb-0.5 block text-xs text-primary-text">{turn.who}</b>
               {text}
               {isTyping ? (
                 <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-[landing-blink_0.9s_steps(1)_infinite] bg-primary" />
@@ -120,12 +120,12 @@ function DemoPanel() {
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <span
               key={i}
-              className="h-4 w-1 origin-bottom rounded-full bg-primary/70 animate-[landing-wave_1.1s_ease-in-out_infinite]"
+              className="h-4 w-1 origin-bottom rounded-full bg-primary animate-[landing-wave_1.1s_ease-in-out_infinite]"
               style={{ animationDelay: `${i * 0.12}s` }}
             />
           ))}
         </span>
-        <span className="flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary">
+        <span className="flex items-center gap-1 rounded-sm bg-primary-soft px-1.5 py-0.5 text-xs font-medium text-primary-text">
           <Zap className="size-3" aria-hidden />
           流式输出
         </span>
@@ -152,8 +152,8 @@ const WORKFLOW = [
 function SectionHead({ kicker, title, copy }: { kicker: string; title: string; copy?: string }) {
   return (
     <div className="mb-10 max-w-2xl">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">{kicker}</p>
-      <h2 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">{title}</h2>
+      <p className="text-xs font-semibold text-primary-text">{kicker}</p>
+      <h2 className="mt-2 text-2xl font-semibold md:text-3xl">{title}</h2>
       {copy ? <p className="mt-3 leading-relaxed text-muted-foreground">{copy}</p> : null}
     </div>
   );
@@ -165,7 +165,7 @@ export function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* 顶部导航 */}
-      <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-border bg-background">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 md:px-8">
           <Link
             to="/"
@@ -209,20 +209,15 @@ export function HomePage() {
       <main className="flex-1">
         {/* Hero */}
         <section id="home" className="relative scroll-mt-14 overflow-hidden">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-32 left-1/2 size-[640px] -translate-x-1/2 rounded-full opacity-[0.13] blur-3xl"
-            style={{ background: "radial-gradient(circle, var(--primary) 0%, transparent 65%)" }}
-          />
           <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-4 py-12 md:px-8 lg:min-h-[calc(80vh-3.5rem)] lg:grid-cols-[1fr_1.1fr] lg:py-8">
             <div>
               <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
                 <Sparkles className="size-3.5 text-primary" aria-hidden />
                 PERSONAL INTERVIEW WORKSPACE · ATS SUITE
               </p>
-              <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight md:text-5xl">
+              <h1 className="mt-5 text-4xl font-semibold leading-tight md:text-5xl">
                 面试实战中的
-                <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                <span className="text-primary-text">
                   可信作战台
                 </span>
               </h1>
@@ -252,16 +247,16 @@ export function HomePage() {
         </section>
 
         {/* 能力六宫格 */}
-        <section id="capabilities" className="scroll-mt-14 border-t border-border bg-subtle/40">
+        <section id="capabilities" className="scroll-mt-14 border-t border-border bg-sidebar">
           <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8">
             <SectionHead kicker="CAPABILITIES" title="从简历到 Offer 的六项能力" />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CAPABILITIES.map(({ icon: Icon, t, d }) => (
                 <div
                   key={t}
-                  className="group rounded-xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                  className="rounded-lg border border-border bg-card p-5"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-lg bg-primary-soft text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                  <span className="flex size-9 items-center justify-center rounded-md bg-primary-soft text-primary-text">
                     <Icon className="size-5" aria-hidden />
                   </span>
                   <h3 className="mt-4 font-semibold">{t}</h3>
@@ -281,8 +276,8 @@ export function HomePage() {
             />
             <ol className="grid gap-4 md:grid-cols-3">
               {WORKFLOW.map(({ no, t, d }) => (
-                <li key={no} className="rounded-xl border border-border bg-card p-5">
-                  <span className="font-mono text-sm font-semibold text-primary">{no}</span>
+                <li key={no} className="rounded-lg border border-border bg-card p-5">
+                  <span className="font-mono text-sm font-semibold text-primary-text">{no}</span>
                   <h3 className="mt-2 font-semibold">{t}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{d}</p>
                 </li>
@@ -292,11 +287,11 @@ export function HomePage() {
         </section>
 
         {/* 复盘评分环 */}
-        <section id="review" className="scroll-mt-14 border-t border-border bg-subtle/40">
+        <section id="review" className="scroll-mt-14 border-t border-border bg-sidebar">
           <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-20 md:px-8 lg:grid-cols-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">REVIEW</p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
+              <p className="text-xs font-semibold text-primary-text">复盘</p>
+              <h2 className="mt-2 text-2xl font-semibold md:text-3xl">
                 每一次练习，都留下可执行的复盘
               </h2>
               <p className="mt-4 leading-relaxed text-muted-foreground">
@@ -322,7 +317,7 @@ export function HomePage() {
         {/* 底部 CTA */}
         <section className="border-t border-border">
           <div className="mx-auto flex w-full max-w-7xl flex-col items-center gap-5 px-4 py-16 text-center md:px-8">
-            <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            <h2 className="text-2xl font-semibold md:text-3xl">
               下一场面试，带着 Copilot 上场
             </h2>
             <p className="max-w-xl text-muted-foreground">

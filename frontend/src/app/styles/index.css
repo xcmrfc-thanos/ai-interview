@@ -1,92 +1,126 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 /* =============================================================
-   Quiet Command · 可信作战台 · 深海蓝绿
-   设计令牌与后端视觉规范对齐（Quiet Command 唯一视觉事实源）
+   设计 token 唯一来源（结构参照 OpenModel frontend-console spec-fec-design-tokens）
+   - 中性色是一条色相固定（h 200）的明度阶梯；面色不用 alpha，只有文字色由墨色派生透明度
+   - 品牌色 = 蓝绿 teal（h 185）。实色 token 只做填充，文字 / 链接 / 描边用 -text / -border 阶
+   - 边框表结构，阴影只表悬浮：overlay / modal / raise 三种配方，不做悬停抬升
+   - 亮暗差异只在 token 层完成，业务组件不写 dark: 颜色类
    ============================================================= */
 
-@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+@custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: dark;
-
-  /* shadcn 语义变量（深色为默认） */
-  --background: #0a0e10;
-  --foreground: #e8eef0;
-  --card: #0f1418;
-  --card-foreground: #e8eef0;
-  --elevated: #141b20;
-  --popover: #141b20;
-  --popover-foreground: #e8eef0;
-  --subtle: #1a2329;
-  --hover: #212c33;
-  --primary: #2dd4bf;
-  --primary-hover: #5eead4;
-  --primary-active: #14b8a6;
-  --primary-soft: rgba(45, 212, 191, 0.14);
-  --primary-foreground: #042f2e;
-  --secondary: #1a2329;
-  --secondary-foreground: #e8eef0;
-  --muted: #1a2329;
-  --muted-foreground: #94a3ae;
-  --faint: #647480;
-  --accent: #38bdf8;
-  --accent-soft: rgba(56, 189, 248, 0.12);
-  --accent-foreground: #e8eef0;
-  --destructive: #f87171;
-  --destructive-soft: rgba(248, 113, 113, 0.1);
-  --success: #4ade80;
-  --success-soft: rgba(74, 222, 128, 0.1);
-  --warning: #fbbf24;
-  --warning-soft: rgba(251, 191, 36, 0.1);
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.1);
-  --input: rgba(255, 255, 255, 0.1);
-  --ring: rgba(45, 212, 191, 0.45);
-  --overlay: rgba(10, 14, 16, 0.88);
-
-  --radius: 10px;
-
-  --font-sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
-}
-
-[data-theme="light"] {
   color-scheme: light;
 
-  --background: #fafafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --elevated: #ffffff;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --subtle: #f1f1f7;
-  --hover: #e8e8f2;
-  --primary: #0f766e;
-  --primary-hover: #0d9488;
-  --primary-active: #115e59;
-  --primary-soft: rgba(15, 118, 110, 0.1);
-  --primary-foreground: #ffffff;
-  --secondary: #f1f1f7;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f1f7;
-  --muted-foreground: #475569;
-  --faint: #64748b;
-  --accent: #0284c7;
-  --accent-soft: rgba(2, 132, 199, 0.08);
-  --accent-foreground: #0f172a;
-  --destructive: #dc2626;
-  --destructive-soft: rgba(220, 38, 38, 0.08);
-  --success: #16a34a;
-  --success-soft: rgba(22, 163, 74, 0.08);
-  --warning: #d97706;
-  --warning-soft: rgba(217, 119, 6, 0.08);
-  --border: rgba(15, 23, 42, 0.06);
-  --border-strong: rgba(15, 23, 42, 0.12);
-  --input: rgba(15, 23, 42, 0.12);
-  --ring: rgba(15, 118, 110, 0.35);
-  --overlay: rgba(255, 255, 255, 0.92);
+  --ink: oklch(0.22 0.012 200);
+
+  --background: oklch(1 0 0);
+  --foreground: var(--ink);
+  /* 浅色下卡片与页面同色，只靠 1px --border 分隔 */
+  --card: var(--background);
+  --card-foreground: var(--ink);
+  --popover: var(--card);
+  --popover-foreground: var(--ink);
+  --muted: oklch(0.97 0.004 200);
+  --muted-foreground: oklch(from var(--ink) l c h / 66%);
+  --faint-foreground: oklch(from var(--ink) l c h / 50%);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--ink);
+  --secondary-hover: oklch(0.935 0.005 200);
+  --accent: var(--muted);
+  --accent-foreground: var(--ink);
+  /* 同组选中态比 hover 再深一阶，悬停时仍能分辨当前项 */
+  --selected: oklch(0.945 0.006 200);
+  --border: oklch(0.92 0.005 200);
+  --border-strong: oklch(0.86 0.006 200);
+  --input: oklch(0.86 0.006 200);
+  --ring: var(--primary-text);
+  --placeholder: oklch(from var(--ink) l c h / 48%);
+
+  --primary: oklch(0.6 0.105 185);
+  --primary-foreground: oklch(1 0 0);
+  --primary-text: oklch(0.5 0.09 185);
+  --primary-border: var(--primary-text);
+  --primary-soft: oklch(from var(--primary) l c h / 10%);
+  --primary-hover: oklch(from var(--primary) calc(l - 0.04) c h);
+
+  --destructive: oklch(0.55 0.19 22);
+  --destructive-foreground: oklch(1 0 0);
+  --destructive-text: oklch(0.5 0.18 22);
+  --destructive-border: var(--destructive);
+  --destructive-soft: oklch(from var(--destructive) l c h / 10%);
+  --destructive-hover: oklch(from var(--destructive) calc(l - 0.04) c h);
+
+  --success-accent: oklch(0.627 0.17 149);
+  --success-text: oklch(0.48 0.13 150);
+  --success-soft: oklch(from var(--success-accent) l c h / 10%);
+  --warning-accent: oklch(0.72 0.15 78);
+  --warning-text: oklch(0.53 0.11 78);
+  --warning-soft: oklch(from var(--warning-accent) l c h / 10%);
+  --info-accent: oklch(0.56 0.2 262);
+  --info-text: oklch(0.52 0.19 262);
+  --info-soft: oklch(from var(--info-accent) l c h / 10%);
+
+  --sidebar: oklch(0.985 0.003 200);
+
+  /* 拉丁字形用 Plus Jakarta Sans（同 OpenModel）；中文走系统无衬线字体。
+     不打包 Noto Sans SC 网络字体：它会给首屏 CSS 增加 108KB @font-face、首页额外下载约 780KB 字体分片 */
+  --font-sans:
+    "Plus Jakarta Sans Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --shadow-overlay: 0 4px 12px oklch(from var(--ink) l c h / 8%);
+  --shadow-modal: 0 8px 24px oklch(from var(--ink) l c h / 12%);
+  --shadow-raise: 0 0 0 1px oklch(from var(--ink) l c h / 6%), 0 1px 3px oklch(from var(--ink) l c h / 20%);
+}
+
+/* 暗色：同一色相与角色阶梯，方向镜像 */
+.dark {
+  color-scheme: dark;
+
+  --ink: oklch(0.955 0.005 200);
+
+  --background: oklch(0.205 0.008 200);
+  --card: oklch(0.232 0.009 200);
+  --popover: oklch(0.27 0.01 200);
+  --muted: oklch(0.3 0.01 200);
+  --secondary-hover: oklch(0.35 0.011 200);
+  --selected: oklch(0.33 0.011 200);
+  --border: oklch(0.33 0.01 200);
+  --border-strong: oklch(0.41 0.011 200);
+  --input: oklch(0.42 0.011 200);
+
+  --primary: oklch(0.72 0.11 185);
+  --primary-foreground: oklch(0.2 0.03 190);
+  --primary-text: oklch(0.79 0.1 185);
+  --primary-soft: oklch(from var(--primary) l c h / 14%);
+  --primary-hover: oklch(from var(--primary) calc(l + 0.04) c h);
+
+  --destructive: oklch(0.68 0.16 22);
+  --destructive-foreground: oklch(0.21 0.01 22);
+  --destructive-text: oklch(0.74 0.15 22);
+  --destructive-soft: oklch(from var(--destructive) l c h / 14%);
+  --destructive-hover: oklch(from var(--destructive) calc(l + 0.04) c h);
+
+  --success-accent: oklch(0.72 0.16 150);
+  --success-text: var(--success-accent);
+  --success-soft: oklch(from var(--success-accent) l c h / 14%);
+  --warning-accent: oklch(0.79 0.15 80);
+  --warning-text: var(--warning-accent);
+  --warning-soft: oklch(from var(--warning-accent) l c h / 14%);
+  --info-accent: oklch(0.73 0.14 262);
+  --info-text: var(--info-accent);
+  --info-soft: oklch(from var(--info-accent) l c h / 14%);
+
+  --sidebar: oklch(0.185 0.008 200);
+
+  /* 暗色阴影保持纯黑，只加不透明度（墨色派生会变成白色辉光） */
+  --shadow-overlay: 0 4px 12px oklch(0 0 0 / 40%);
+  --shadow-modal: 0 8px 24px oklch(0 0 0 / 50%);
+  --shadow-raise: 0 1px 4px oklch(0 0 0 / 45%);
 }
 
 @theme inline {
@@ -94,173 +128,189 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-elevated: var(--elevated);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --color-subtle: var(--subtle);
-  --color-hover: var(--hover);
-  --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
-  --color-primary-active: var(--primary-active);
-  --color-primary-soft: var(--primary-soft);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-faint: var(--faint);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-soft: var(--destructive-soft);
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
+  --color-selected: var(--selected);
+  --color-placeholder: var(--placeholder);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-primary-border: var(--primary-border);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
+  --color-destructive-border: var(--destructive-border);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-success-accent: var(--success-accent);
+  --color-success-text: var(--success-text);
+  --color-success-soft: var(--success-soft);
+  --color-warning-accent: var(--warning-accent);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-info-accent: var(--info-accent);
+  --color-info-text: var(--info-text);
+  --color-info-soft: var(--info-soft);
+
+  /* 兼容别名：旧 token 名映射到新阶梯，存量页面逐步改用语义名 */
+  --color-subtle: var(--muted);
+  --color-hover: var(--secondary-hover);
+  --color-faint: var(--faint-foreground);
+  --color-elevated: var(--popover);
+  --color-overlay: oklch(from var(--background) l c h / 70%);
+  --color-success: var(--success-text);
+  --color-warning: var(--warning-text);
+  --color-accent-soft: var(--info-soft);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.24);
-}
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
-@layer utilities {
-  /* 品牌 moment 专用：主 CTA、强调标题、进度条 */
-  .bg-brand-gradient {
-    background-image: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
-  }
-  .text-brand-gradient {
-    background-image: linear-gradient(120deg, var(--primary), var(--accent));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-modal: var(--shadow-modal);
+  --shadow-raise: var(--shadow-raise);
 }
 
 @layer base {
   * {
     @apply border-border;
   }
-  html {
-    background: var(--background);
-    -webkit-font-smoothing: antialiased;
-    scroll-behavior: smooth;
-  }
-  body {
-    @apply bg-background text-foreground font-sans;
-    font-size: 14px;
-    line-height: 1.55;
-    margin: 0;
-    /* 顶部品牌微光：消除大面积死黑，建立纵深（深浅主题各自成景） */
-    background-image: radial-gradient(1100px 380px at 50% -120px, rgba(45, 212, 191, 0.07), transparent 70%);
-    background-repeat: no-repeat;
-    background-attachment: fixed;
-  }
-  [data-theme="light"] body {
-    background-image: radial-gradient(1100px 380px at 50% -120px, rgba(15, 118, 110, 0.06), transparent 70%);
-  }
-  h1, h2, h3, h4 {
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  ::selection {
-    color: var(--primary-foreground);
-    background: var(--primary);
-  }
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb {
-    background: var(--border-strong);
-    border-radius: 999px;
-    border: 2px solid var(--background);
-  }
-  ::-webkit-scrollbar-thumb:hover { background: var(--faint); }
-  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-  :focus-visible {
+
+  /* 键盘焦点（WCAG 2.4.7）：只在键盘导航时出现；输入类控件用 field-focus 自绘描边 */
+  *:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-}
 
-@layer utilities {
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  button,
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  select {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
+    color: inherit;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
 }
 
+/* 输入类控件（input / textarea）唯一的聚焦配方 */
+@utility field-focus {
+  @apply border-ring ring-[3px] ring-ring/15;
+}
+
+@utility sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
-    /* 无限循环动画（呼吸灯/光标/声波）只跑一次即停在终态，避免微小周期高频频闪 */
+    /* 无限循环动画（呼吸灯 / 光标 / 声波）只跑一次停在终态 */
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Landing 动效（首页 Hero 打字机演示；prefers-reduced-motion 由上方全局降级覆盖） */
+/* ---- 动效：页面切换统一 6px 上浮淡入 250ms；首页演示与 toast 的专用关键帧 ---- */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 @keyframes landing-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }
 @keyframes landing-wave {
-  0%, 100% { transform: scaleY(0.3); }
-  50% { transform: scaleY(1); }
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
 }
-
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* 页面切换淡入（150ms）与列表项交错上浮；prefers-reduced-motion 由上方全局降级覆盖 */
-@keyframes page-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@layer utilities {
-  .animate-page-in {
-    animation: page-in 150ms ease-out;
-  }
-  .animate-rise {
-    animation: rise-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  /* 容器直接子元素交错入场（前 10 项各延迟 60ms，之后不再递增） */
-  .stagger > * {
-    animation: rise-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .stagger > *:nth-child(2) { animation-delay: 60ms; }
-  .stagger > *:nth-child(3) { animation-delay: 120ms; }
-  .stagger > *:nth-child(4) { animation-delay: 180ms; }
-  .stagger > *:nth-child(5) { animation-delay: 240ms; }
-  .stagger > *:nth-child(6) { animation-delay: 300ms; }
-  .stagger > *:nth-child(7) { animation-delay: 360ms; }
-  .stagger > *:nth-child(8) { animation-delay: 420ms; }
-  .stagger > *:nth-child(9) { animation-delay: 480ms; }
-  .stagger > *:nth-child(n + 10) { animation-delay: 540ms; }
+@utility animate-page-in {
+  animation: page-in 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }

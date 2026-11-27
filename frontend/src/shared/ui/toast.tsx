@@ -40,9 +40,9 @@ const ICONS: Record<ToastKind, typeof Info> = {
 };
 
 const TONES: Record<ToastKind, string> = {
-  success: "text-success",
-  error: "text-destructive",
-  info: "text-accent",
+  success: "text-success-text",
+  error: "text-destructive-text",
+  info: "text-info-text",
 };
 
 export function Toaster() {
@@ -66,7 +66,7 @@ export function Toaster() {
           <div
             key={item.id}
             className={cn(
-              "pointer-events-auto flex items-start gap-2.5 rounded-xl border border-border bg-elevated p-3 shadow-lg animate-[toast-in_180ms_ease-out]",
+              "pointer-events-auto flex items-start gap-2.5 rounded-lg border border-border bg-popover p-3 shadow-overlay animate-[toast-in_180ms_ease-out]",
             )}
           >
             <Icon className={cn("mt-0.5 size-4 shrink-0", TONES[item.kind])} aria-hidden />

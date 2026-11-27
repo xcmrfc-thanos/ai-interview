@@ -55,12 +55,12 @@ export function ReviewListPage() {
             description="结束一场实时辅助或模拟面试后，即可生成复盘。"
           />
         ) : (
-          <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {reviews.map((r) => (
               <Link
                 key={r.review_id}
                 to={`/applicant/reviews/${r.review_id}`}
-                className="group flex flex-col rounded-xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                className="group flex flex-col rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-border-strong hover:bg-accent"
               >
                 <div className="flex items-start justify-between gap-2">
                   <Badge kind={r.source_type === "mock" ? "info" : "primary"}>

@@ -74,7 +74,7 @@ export function CopilotPage() {
   }
 
   return (
-    <div className="relative flex h-[calc(100vh-3.5rem)] flex-col" data-testid="copilot-workspace">
+    <div className="relative flex h-[calc(100dvh-6.125rem)] flex-col md:h-dvh" data-testid="copilot-workspace">
       {/* 上下文栏 */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
         <div className="min-w-0 flex-1">
@@ -194,7 +194,7 @@ export function CopilotPage() {
             <div className="pointer-events-none relative">
               <Button
                 size="sm"
-                className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 shadow-lg"
+                className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 shadow-overlay"
                 onClick={session.scrollFeedToBottom}
               >
                 有 {session.feedPendingCount} 条新内容
@@ -220,7 +220,7 @@ export function CopilotPage() {
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-xs font-medium text-muted-foreground">参考回答</span>
                   {session.referenceStreaming ? (
-                    <span className="flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <span className="flex items-center gap-1 rounded-sm bg-primary-soft px-1.5 py-0.5 text-xs font-medium text-primary-text">
                       <Zap className="size-3" aria-hidden />
                       流式输出
                     </span>
@@ -251,7 +251,7 @@ export function CopilotPage() {
       {/* 结束闭环面板（U5） */}
       {closed ? (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-overlay" data-testid="session-closure">
-          <Card className="w-full max-w-sm p-6 text-center shadow-lg">
+          <Card className="w-full max-w-sm p-6 text-center shadow-modal">
             <PhoneOff className="mx-auto mb-3 size-8 text-primary" />
             <h2 className="text-lg font-semibold">面试已结束</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -331,7 +331,7 @@ const Bubble = memo(function Bubble({
       <div
         className={cn(
           "max-w-[85%] rounded-lg px-3 py-2 text-sm leading-relaxed",
-          isCandidate ? "bg-primary/15 text-foreground" : "bg-subtle text-foreground",
+          isCandidate ? "bg-primary-soft text-foreground" : "bg-muted text-foreground",
         )}
       >
         <b className="mb-0.5 block text-xs text-primary">{name}</b>

@@ -1,46 +1,50 @@
-import * as React from "react";
-import { Slot } from "@radix-ui/react-slot";
-import { Loader2 } from "lucide-react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/shared/lib/utils";
+import { Slot } from "@radix-ui/react-slot"
+import { type VariantProps, cva } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
+import * as React from "react"
+import { cn } from "@/shared/lib/utils"
 
+// 按钮配方（对齐 OpenModel）：默认高 32px、按压 0.96 缩放反馈、只过渡颜色类属性；
+// 每个视图只放一个填充主色动作，其余用 outline / secondary / ghost。
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+  "relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium select-none cursor-pointer transition-[color,background-color,border-color,opacity,scale] duration-150 ease-out disabled:pointer-events-none disabled:opacity-50 active:scale-[0.96] [&_svg]:shrink-0 [&_svg]:pointer-events-none",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active active:translate-y-px shadow-xs",
-        gradient:
-          "bg-brand-gradient text-white shadow-sm hover:brightness-110 hover:shadow-[0_6px_24px_-6px_rgba(45,212,191,0.45)] active:brightness-95 active:translate-y-px",
-        outline: "border border-border-strong bg-transparent hover:bg-hover active:translate-y-px",
-        subtle: "bg-primary-soft text-primary hover:bg-primary-soft/60",
-        ghost: "hover:bg-hover",
-        destructive: "bg-destructive text-white hover:opacity-90 shadow-xs",
-        link: "text-primary underline-offset-4 hover:underline",
+        default: "bg-primary text-primary-foreground border border-primary-border hover:bg-primary-hover",
+        destructive:
+          "bg-destructive text-destructive-foreground border border-destructive-border hover:bg-destructive-hover",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary-hover",
+        outline: "bg-card text-foreground border border-input hover:bg-accent",
+        ghost: "bg-transparent text-foreground hover:bg-accent",
+        link: "text-primary-text underline-offset-4 hover:underline active:opacity-70",
+        /** 兼容别名：旧「渐变主 CTA」= 主色填充 */
+        gradient: "bg-primary text-primary-foreground border border-primary-border hover:bg-primary-hover",
+        /** 兼容别名：旧「浅主色」= 次级按钮 + 主色语气 */
+        subtle: "bg-primary-soft text-primary-text hover:bg-primary-soft hover:brightness-95",
       },
       size: {
-        default: "h-9 px-4",
-        sm: "h-8 px-3 text-[13px]",
-        lg: "h-11 px-6",
-        icon: "h-9 w-9",
+        sm: "h-7 px-2.5 text-xs [&_svg:not([class*=size-])]:size-3.5",
+        default: "h-8 px-3 text-sm [&_svg:not([class*=size-])]:size-4",
+        lg: "h-9 px-3.5 text-sm [&_svg:not([class*=size-])]:size-4",
+        icon: "size-8 [&_svg:not([class*=size-])]:size-4",
       },
     },
     defaultVariants: { variant: "default", size: "default" },
   },
-);
+)
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
+  asChild?: boolean
   /** 提交中：转圈图标并禁用（asChild 时忽略） */
-  loading?: boolean;
+  loading?: boolean
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, loading = false, disabled, children, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button";
+    const Comp = asChild ? Slot : "button"
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
@@ -57,9 +61,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           children
         )}
       </Comp>
-    );
+    )
   },
-);
-Button.displayName = "Button";
+)
+Button.displayName = "Button"
 
-export { Button, buttonVariants };
+export { Button, buttonVariants }

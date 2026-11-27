@@ -2,16 +2,15 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/utils";
 
-const cardVariants = cva("rounded-xl border border-border bg-card text-card-foreground shadow-xs", {
+// 卡片只靠 1px 边框与页面分隔：不加阴影、不做悬停抬升（边框表结构，阴影只表悬浮）
+const cardVariants = cva("rounded-lg border border-border bg-card text-card-foreground", {
   variants: {
     variant: {
-      /** 静态平卡（表单容器、列表容器） */
       default: "",
-      /** 浮层/强调：中阴影 */
-      elevated: "shadow-md",
-      /** 可点击卡片：hover 升起 + 描边亮起（配合 asChild 或外层 Link 使用） */
-      interactive:
-        "cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md",
+      /** 兼容别名：曾用于中阴影强调，现与默认一致 */
+      elevated: "",
+      /** 可点击卡片：悬停只换底色与描边 */
+      interactive: "cursor-pointer transition-colors duration-150 hover:border-border-strong hover:bg-accent",
     },
   },
   defaultVariants: { variant: "default" },
@@ -28,14 +27,14 @@ Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex flex-col gap-1.5 p-4", className)} {...props} />
+    <div ref={ref} className={cn("flex flex-col gap-1 px-4 pt-4 pb-3", className)} {...props} />
   ),
 );
 CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("text-base font-semibold leading-tight", className)} {...props} />
+    <div ref={ref} className={cn("text-sm font-semibold leading-tight", className)} {...props} />
   ),
 );
 CardTitle.displayName = "CardTitle";
