@@ -15,7 +15,7 @@
                ▼                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                     入口 A：Flask 主应用（:18081，SERVER_PORT 可调）              │
-│  app.py                                                         │
+│  backends/flask/app.py                                          │
 │  ├─ routes/*        页面与 REST API（面试计划/准备包/复盘/简历…） │
 │  ├─ services/*      业务服务层（Python）                         │
 │  │   ├─ copilot_stream.py     Copilot 会话状态机                 │
@@ -116,7 +116,7 @@ ASR_BACKEND=auto（默认）→ 本地模型目录存在则进程内，否则回
 两个客户端 duck-type 同一接口（`set_result_callback / start / send_audio /
 pause / finish / close`），`MicaVoiceProvider` 与上层零改动。
 
-### 进程内客户端实现要点（services/sherpa_asr_client.py）
+### 进程内客户端实现要点（backends/flask/services/sherpa_asr_client.py）
 
 - 模型进程级单例（`_RECOGNIZER_CACHE`，~600MB 只加载一次，多 session 共享）
 - 每 session 一个泵线程，按 100ms chunk（1600 samples）消费 PCM 队列
@@ -196,15 +196,19 @@ pause / finish / close`），`MicaVoiceProvider` 与上层零改动。
 
 ```text
 web/                           React 19 前端工程（构建产物 web/dist 由双后端托管）
-app.py                        入口 A 启动与装配
-routes/                       REST 路由（契约 docs/api-contract.md）
-services/                     Python 业务服务（含 ASR 双客户端）
-services/interview-server/    入口 B（Java 单进程版）
-services/mica-voice-gateway/  入口 C（旧 WS 网关，已被 B 取代）
-utils/copilot_ws.py           裸 WS Copilot 桥（契约 §6）
-models/                       SQLAlchemy 领域模型
-third_party/mica-voice/models/  ASR 模型文件（所有入口共享，不入库）
+backends/flask/                入口 A（Python Flask）
+  app.py                       启动与装配（SPA 托管、裸 WS 注册）
+  routes/                      REST 路由（契约 docs/api-contract.md）
+  services/                    业务服务（含 ASR 双客户端）
+  utils/copilot_ws.py          裸 WS Copilot 桥（契约 §6）
+  utils/paths.py               仓库根路径解析（共享资源统一按仓库根定位）
+  models/                      SQLAlchemy 领域模型
+  tests/                       pytest 契约/路由/服务/工具测试
+backends/interview-server/     入口 B（Java 单进程版）
+backends/interview-fastapi/    FastAPI 并行后端骨架（18082）
+backends/mica-voice-gateway/   入口 C（旧 WS 网关，已被 B 取代）
+scripts/                       跨后端 E2E 验收脚本
+third_party/mica-voice/models/ ASR 模型文件（所有入口共享，不入库）
 data/knowledge/               知识库种子
-tests/                        Python / 契约 / 浏览器验收
 docs/                         规格与验收记录（含 api-contract.md）
 ```

@@ -76,14 +76,17 @@
 
 | 目录 | 内容 |
 |---|---|
-| `web/` | React 前端工程（构建产物 `web/dist/` 不入库） |
-| `app.py` `routes/` `services/` `utils/` `models/` | Python 后端（入口 app.py，统一 18081） |
-| `services/interview-server/` | Java 主程（`start.ps1` 一键构建启动，`mvn test` 全量测试） |
-| `services/mica-voice-gateway/` | ASR 网关（`start-gateway.ps1`，18080） |
-| `services/sherpa_asr_client.py` | 进程内 sherpa-onnx 流式 ASR 客户端（builtin 后端） |
-| `docs/` | 接口契约、页面清单、UI 优化计划、专项设计文档 |
-| `tests/` | pytest 契约/路由/服务/工具四层测试 |
-| `instance/` | 本地 SQLite 运行库（不入库） |
+| `web/` | React 前端工程（唯一前端；构建产物 `web/dist/` 不入库，由后端托管） |
+| `backends/flask/` | Python 后端（入口 `app.py`，18081）：`routes/` `services/` `models/` `utils/` `tests/` |
+| `backends/interview-server/` | Java 主程（`start.ps1` 一键构建启动，`mvn test` 全量测试，18081） |
+| `backends/interview-fastapi/` | FastAPI 并行后端骨架（`start.ps1`，18082） |
+| `backends/mica-voice-gateway/` | 旧 ASR 网关（`start-gateway.ps1`，18080） |
+| `docs/` | 接口契约（唯一事实源）、页面清单、设计规格与计划 |
+| `scripts/` | 跨后端验收脚本（`verify_copilot_ws_flow.py` 真实 ASR+LLM 全链路） |
+| `data/knowledge/` | 知识库种子数据 |
+| `instance/` `uploads/` `third_party/` `.env` | 各后端共享的运行库、上传目录、ASR 模型、配置（均不入库，留在仓库根） |
+
+> 各后端里的相对路径（`UPLOAD_DIR`、`MICA_VOICE_MODELS_DIR`、sqlite 库等）一律相对**仓库根**解析，与启动目录无关。
 
 ## 🚀 快速开始
 
@@ -100,13 +103,13 @@
 
 ```bash
 # 1. 安装依赖
-py -3 -m pip install -r requirements.txt
+py -3 -m pip install -r backends/flask/requirements.txt
 # 2. 配置：复制模板并填入 LLM_API_KEY（必填），其余按需
 cp .env.example .env
 # 3. 构建前端（已有 web/dist 可跳过）
 cd web && npm install && npm run build && cd ..
-# 4. 启动（18081）
-py -3 app.py
+# 4. 启动（18081，任意目录启动均可）
+py -3 backends/flask/app.py
 # 5. 浏览器访问 http://127.0.0.1:18081 注册/登录
 ```
 
@@ -114,7 +117,7 @@ py -3 app.py
 
 ```bash
 curl http://127.0.0.1:18081/check_role        # {"success":false,...} 401 = 服务正常
-py -3 -m pytest tests/ -q                     # 120 passed
+py -3 -m pytest backends/flask -q             # 118 passed
 ```
 
 **可选：Java 后端**
@@ -123,8 +126,8 @@ py -3 -m pytest tests/ -q                     # 120 passed
 <summary>展开（与 py 互斥，同为 18081）</summary>
 
 ```powershell
-services\interview-server\start.ps1     # mvn package + 启动，自动读项目根 .env
-cd services/interview-server ; mvn test # 91 tests
+backends\interview-server\start.ps1     # mvn package + 启动，自动读项目根 .env
+cd backends/interview-server ; mvn test # 91 tests
 ```
 共享同一 `instance/ai_interview_local.db` 与 `.env`；模型配置在设置页保存后两个后端互相可读（加密互操作已实测）。
 </details>
@@ -171,10 +174,11 @@ cd services/interview-server ; mvn test # 91 tests
 ## 🧪 测试与验收
 
 ```bash
-py -3 -m pytest tests/ -q                    # Python：120 passed
-cd services/interview-server && mvn test     # Java：91 tests，BUILD SUCCESS
+py -3 -m pytest backends/flask -q            # Python：118 passed
+cd backends/interview-fastapi && py -3 -m pytest -q   # FastAPI：15 passed
+cd backends/interview-server && mvn test     # Java：91 tests，BUILD SUCCESS
 cd web && npm run build                      # 前端构建
-py -3 -m pip_audit -r requirements.txt --no-deps   # 依赖通告：0
+py -3 -m pip_audit -r backends/flask/requirements.txt --no-deps   # 依赖通告：0
 ```
 
 E2E 已实测：SPA 托管、登录会话、业务 API、WS 鉴权/归属校验、模型配置加密链路与双后端互认。

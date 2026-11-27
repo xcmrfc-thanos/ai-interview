@@ -1,7 +1,7 @@
 # API 契约（唯一事实源）
 
 - 版本：1.0.0（2026-09-05 冻结）
-- 适用：`web/` 前端（唯一消费者）与两个后端实现（Java `services/interview-server`、Python Flask `app.py`）
+- 适用：`web/` 前端（唯一消费者）与两个后端实现（Java `backends/interview-server`、Python Flask `backends/flask/app.py`）
 - 规则：**任何接口变更先改本文档，再改实现**。新增字段向后兼容；实现差异必须登记在「§8 实现差异」。
 - 基线决策：
   - REST 统一 `/api` 前缀；页面路由由前端 SPA 承担，后端只做静态托管 + SPA fallback。
@@ -181,7 +181,7 @@
 
 | # | 差异 | 现状 | 收敛动作 | 状态 |
 |---|---|---|---|---|
-| D1 | 传输层 | Python 原为 Socket.IO；契约=裸 WS | 新增 `utils/copilot_ws.py` 裸 WS `/ws/copilot`（flask-sock），复用同一服务栈；Socket.IO legacy 通道已于 2026-11-27 移除（无客户端） | 已完成 |
+| D1 | 传输层 | Python 原为 Socket.IO；契约=裸 WS | 新增 `backends/flask/utils/copilot_ws.py` 裸 WS `/ws/copilot`（flask-sock），复用同一服务栈；Socket.IO legacy 通道已于 2026-11-27 移除（无客户端） | 已完成 |
 | D2 | REST 前缀 | Java 原 API 多数无 `/api` 前缀 | `RouteSupport.route()` 注册即带 `/api` 别名；登录/注册支持 JSON body（Content-Type 嗅探，旧 form 流式保留） | 已完成(P4) |
 | D3 | 来源命名 | Java 事件原用 `display` | 出站事件统一 `system`（`externalSource`）；v2 帧源码 2 不变，入站 display/system/local/remote 均收 | 已完成(P4) |
 | D4 | WS 错误字段 | Java 原 `error.text` | 出站同时带 `message` + `text`（过渡期） | 已完成(P4) |

@@ -904,3 +904,24 @@
 - 预期：完成所有计划和功能开发
 - 实际：P0–P5 全部完成；自检（测试/构建/E2E/深度审计）全部通过
 - 原因：无——仅存的开放项为「企业端复活需先轮换讯飞密钥」与「30 分钟长期稳定性验收」（计划外硬件依赖项）
+
+---
+## 记录 49 - 2026-11-27
+
+### 【本次功能】
+性能优化 + 结构清理 + 目录重构（按用户逐项确认的方案执行，一步一提交）。
+1) 性能：web 音频采集修复（AudioWorklet 按 context 注册、重采样相位连续）、路由懒加载（入口包 480→369KB）；py React 通道去掉逐片 sleep、重复 partial 不下发；fastapi 阻塞路由移出事件循环、导入 N+1 改批量。
+2) 清理（调用方核查为 0 后删除，git 可取回，清单见 `docs/archive/legacy-company/README.md` 第二批）：根 `static/`、Socket.IO legacy 通道、route_login 6 个企业统计接口、`ai_interview_v2.sql`、空 `config.py`、gateway `cp.txt`、旧 UI 的 `tests/e2e`，以及因此失效的两个验证工具。企业模型与表按 spec 保留，改为 `import_legacy_models()` 显式注册（表集合不变）。
+3) 契约 D9 收敛：Flask 默认托管 `web/dist`（`SPA_ENABLED=0` 关闭）；D1/D8 状态同步。
+4) 目录重构：四个后端统一进 `backends/`（`flask/`、`interview-server/`、`interview-fastapi/`、`mica-voice-gateway/`），仓库根只留前端、文档、跨端脚本与共享运行资源（`.env`、`instance/`、`uploads/`、`third_party/`、`data/`）。Flask 新增 `utils/paths.py`，相对路径一律按仓库根解析；Java `AppConfig` 项目根标记由 `app.py` 改为 `docs/api-contract.md`。
+
+### 【参考文件】
+- `backends/flask/utils/paths.py` — 仓库根路径解析
+- `backends/flask/app.py` — instance_path 固定仓库根、SPA 默认托管、启动改 app.run(threaded)
+- `backends/interview-server/src/main/java/com/aiinterview/server/AppConfig.java` — 项目根标记
+- `docs/archive/legacy-company/README.md` — 第二批移除清单与恢复方式
+
+### 【差距总结】
+- 预期：结构对称、无死代码、符合 spec 与契约
+- 实际：py 118 / fastapi 15 全绿，web typecheck+build 通过；Flask 从仓库根与 backends/flask 两处实机启动，SPA 页面/资源与裸 WS 鉴权、握手、控制帧均验证通过
+- 原因/遗留：本机无 JDK/PowerShell，Java 一行改动与 start.ps1 未实跑（两个 start.ps1 目录深度不变，逻辑无需改动）；`mica-voice-gateway/start-gateway.ps1` 仍是含他机绝对路径的历史脚本；本地 IDE 运行配置（.idea，不入库）需改为新路径
